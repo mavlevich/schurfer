@@ -1154,3 +1154,20 @@ record. The holdout remains one shared sealed exam batch. The discovery ledger c
 (no variant outcome was read). The planning MDE is above the pre-registered ceiling; this is a
 lack of planned power under the registered criterion, not evidence that no edge exists and not
 evidence about profitability.
+
+## Stage 2C measurement `stage-2c-measure-v1`, run 2, 2026-11-23
+
+Found in the review of PR #639 on 2026-12-15. The I26 entry-bar requests ask for up to seven
+days after the entry and are not cut at the window end. For the 2025-12-26 expiry the
+requests for `BTC-26DEC25` and `ETH-26DEC25` returned 21 four-hour bars each dated
+2025-10-01 00:00 to 2025-10-04 08:00 UTC, inside the HYP-031 test year.
+
+| Window (UTC)                    | What                                                                           | Level                                                    |
+| ------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| 2025-10-01 00:00 to 10-04 08:00 | Bybit 4 h klines of `BTC-26DEC25` and `ETH-26DEC25` (USDC-settled quarterlies) | fetched to raw bodies only, unused, values not displayed |
+
+The report used only the 2025-09-27 08:00 entry bar. The later bars were not parsed into
+`report.json` or printed; the review check listed timestamps and counts only. No other
+request of the run crossed 2025-10-01. The raw bodies stay outside the repository and are
+not deleted, so their journal hashes still verify. The test year stays unassigned; a study
+that later uses it should treat these two instruments on these four days as fetched.
