@@ -8,10 +8,10 @@ Update only these four lines after every merge -- this is the fast-path
 status check, not a place for narrative.
 
 ```
-Current primary: none; HYP-012 v2 administratively stopped at its 2026-11-30 checkpoint (24 of 28, recorded 2026-12-15), blind window ended; everything else is stopped or in maintenance: HYP-015 rejected 2026-11-05, HYP-031 failed 2026-11-05, I25 new-perp-short stopped at Stage 3 insufficient_power 2026-11-21 (#631), program stop adopted 2026-11-09 with a stop rule of 2027-02-11
-State: DRY_RUN, AUTO_TRADE off, no trading credentials; live chain (#539-#553, migrations 0061-0064) deployed and idle; group 1 stopped, group 2 each needs a go; Bybit is the only confirmed execution venue; no after-cost edge established; owner working capital USD 5,000 (hurdle 5% a year)
-Next: owner's two account facts (Bybit margin interest and collateral, Hyperliquid access from Poland), Stage 2C measured 2026-11-23 (no protocol, #639), Stage 2A only after those, the owner's call on the v2 capture and shadow workers, then maintenance until the March owner decision if no candidate passes a clean window (docs/consilium/plan.md section 4)
-User decision required: keep or stop the v2 capture and shadow workers; AWS key for Stage 2A; BIZ1 / ADR-0002; test-year wording
+Current primary: Schurfer v3 r4 research only (docs/consilium/schurfer-v3/README.md). No trading candidate. HYP-012 v2 stopped administratively at 24/28 on the November checkpoint, recorded 2026-12-15. The 24 exclusions remain.
+State: DRY_RUN, AUTO_TRADE off, no trading credentials. Live chain idle. Group 1 stopped. Group 2 unchanged. Bybit remains the sole execution venue. USD 5,000 working capital, 5% annual hurdle. No established net edge.
+Next: after P5, Claude checks ML-02 inputs (ML2), GPT maps Hyperliquid sources (HL1), Gemini compares carry venues (C1) and coordinates reports. Trading gate 2027-02-11. Analytics review 2027-03-31.
+User decision required: each fetch, returns read, storage transfer including ML3, paid request and production action including worker stops. Hold both reserves. Stage 2A, BIZ1 / ADR-0002 and test-year wording stay deferred.
 ```
 
 ### Open-ended margin boundary closed (2026-10-07)

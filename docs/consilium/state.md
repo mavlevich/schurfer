@@ -1,5 +1,16 @@
 # Consilium state
 
+## Schurfer v3 r4 · 2026-12-15
+
+Read at `3d2b081`. The owner approved r4 after Gemini and Claude signed off.
+Start at the [plan and three journals](schurfer-v3/README.md). The
+[program](../research/program-plan-2026-11.md#schurfer-v3) and
+[decision register](../research/decision-register.md#schurfer-v3) set the scope.
+Hand off after independent PR review and merge. The owner retains per-action approval.
+The November discussion below is historical.
+
+## November 2026 discussion
+
 Read at: `27551c6` (main), PR #600 head `a18f2c0`. Last update: 2026-11-15, by A (C's findings fixed, paper screens added; no binding decision).
 
 This file is the summary. Arguments are in [`positions/`](positions/).
