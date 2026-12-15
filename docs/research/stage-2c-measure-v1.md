@@ -194,3 +194,61 @@ the delivery price rule and the settlement fee of section 5.
 and the cycle rule). It repeats all parts, about 25 requests, ceiling 100, a new empty
 root. I35 is not re-decided: run 1 stands, and run 2's I35 is a replication check that must
 agree to the printed digits; a difference is reported, not resolved by choosing one.
+
+## 11. Result (2026-11-23)
+
+Run 2, owner go on plan hash `8a4dc75dcd80c5180d7065343089141bac192ca1727439c6c0683ac39385c47a`,
+25 requests, no part stop, no run stop. Report `report.json` SHA-256
+`f0f1f0b337c5dab57fbf9c8741f3ac5bab09bcd4e7f2d85948e5c8db1dd4aa4e` (run 1:
+`4f94d96296018c18adda25db81ac7873c2d8b0f521ab64153c676314261b5f95`). Raw bodies and
+journals stay outside the repository.
+
+**I35: `i35_account_dependent`.** ETHUSDT funding mean 8.375% a year, worst rolling 90 days
++3.27%, 1,095 settlements, no gap, no missing 4 h bar. Run 2 repeated run 1 to every printed
+digit, so the replication check holds. The mean sits between the fail level (5.64%) and the
+pass level (14.50%). All three required levels of section 4 assume no interest on the
+leftover collateral; they differ only in alpha, the share of the reserved capital that can
+stand in the hedge. The measured 8.375% is below the middle corner (8.93%, alpha 0.70) and
+above the favorable one (5.64%, alpha 0.90), so the idea clears only the favorable corner.
+What decides it is the owner's account: which share of the capital can carry the hedge
+under its collateral parameters (accepted collateral, haircut such as stETH 0.98, margin
+mode). Interest on the leftover would only lower the levels further.
+
+**I26: `i26_regime_dependent` for BTC and for ETH; the idea does not pass.** Entry basis `a`,
+percent a year, every cycle 90 days, none negative, none unusable:
+
+| Expiry     | Entry bar (UTC)  | BTC   | ETH   |
+| ---------- | ---------------- | ----- | ----- |
+| 2025-03-28 | 2024-12-28 08:00 | 12.25 | 12.02 |
+| 2025-06-27 | 2025-03-29 08:00 | 4.60  | 3.76  |
+| 2025-09-26 | 2025-06-28 08:00 | 5.04  | 5.10  |
+| 2025-12-26 | 2025-09-27 08:00 | 7.17  | 7.06  |
+
+Per asset one of four cycles reaches 11.82% (the March 2025 expiry), so the pass condition
+(at least half) is not met. Two of four reach 6.62% (the March and December 2025 expiries),
+exactly half: not fewer than half, so not `i26_fail` either. The excluded counts were 356 not quarterly, 6 duplicate expiries,
+16 entries before the window and 6 after it.
+
+**Reading.** Neither idea earns a protocol. The basis was widest at the 2024-12-28 entry
+(March 2025 expiry) and narrowest at the 2025-03-29 and 2025-06-28 entries (June and
+September expiries), on both assets, which is a regime pattern, not a level. This is
+one year and four cycles per asset: counts, not statistics, and no claim is made beyond the
+year. Still open, as stated in sections 5 and 10: the delivery price rule of USDT expiry
+contracts, the real settlement fee (0 or 5 bps), and the USDC-settled contracts against the
+USDT spot leg (about 0.4 points of `a` per 0.1% gap on a 90-day cycle). No backward
+holdout, no R1 window and no cost model were touched.
+
+**Request boundary (found in review, 2026-12-15).** The entry-bar request asks for up to
+seven days after the entry (`ENTRY_SEARCH_MS`) and is not cut at the window end. For the
+2025-12-26 expiry, entry 2025-09-27 08:00, the requests for `BTC-26DEC25` and `ETH-26DEC25`
+(journal `n=15` and `n=19`) each returned 43 bars from 2025-09-27 08:00 to 2025-10-04 08:00,
+of which 21 are dated 2025-10-01 00:00 or later, inside the HYP-031 test year. The report
+used only the 2025-09-27 08:00 bar; the later bars exist only in the two raw bodies, were
+not parsed into `report.json` and were not printed (the review check listed timestamps and
+counts only). Every other request stayed inside the window: funding and the spot and
+ETHUSDT series end at 2025-09-30 23:59:59.999, and the other six entry requests end by
+2025-07-05. So the window of section 2 holds for what was read, not for what was
+requested. The exposure is in the
+[seen-windows registry](seen-windows-registry.md#stage-2c-measurement-stage-2c-measure-v1-run-2-2026-11-23).
+The runner is not changed after the run; any rerun must first cut the entry request at
+`WINDOW_END_MS - 1`.
