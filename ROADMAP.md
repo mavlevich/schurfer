@@ -8,10 +8,10 @@ Update only these four lines after every merge -- this is the fast-path
 status check, not a place for narrative.
 
 ```
-Current primary: preserve the HYP-012 v2 cohort (administrative-stop checkpoint 2026-11-30, needs 28 events); everything else is stopped or in maintenance: HYP-015 rejected 2026-11-05, HYP-031 failed 2026-11-05, I25 new-perp-short stopped at Stage 3 insufficient_power 2026-11-21 (#631), program stop adopted 2026-11-09 with a stop rule of 2027-02-11
+Current primary: none; HYP-012 v2 administratively stopped at its 2026-11-30 checkpoint (24 of 28, recorded 2026-12-15), blind window ended; everything else is stopped or in maintenance: HYP-015 rejected 2026-11-05, HYP-031 failed 2026-11-05, I25 new-perp-short stopped at Stage 3 insufficient_power 2026-11-21 (#631), program stop adopted 2026-11-09 with a stop rule of 2027-02-11
 State: DRY_RUN, AUTO_TRADE off, no trading credentials; live chain (#539-#553, migrations 0061-0064) deployed and idle; group 1 stopped, group 2 each needs a go; Bybit is the only confirmed execution venue; no after-cost edge established; owner working capital USD 5,000 (hurdle 5% a year)
-Next: owner's two account facts (Bybit margin interest and collateral, Hyperliquid access from Poland), cheap Stage 2C measurements (I26, I35 first) each on the owner's separate go, Stage 2A only after those, the 2026-11-30 checkpoint decision, then maintenance until the March owner decision if no candidate passes a clean window (docs/consilium/plan.md section 4)
-User decision required: 2026-11-30 checkpoint and the R1 blind-window amendment; AWS key for Stage 2A; BIZ1 / ADR-0002; test-year wording
+Next: owner's two account facts (Bybit margin interest and collateral, Hyperliquid access from Poland), Stage 2C measured 2026-11-23 (no protocol, #639), Stage 2A only after those, the owner's call on the v2 capture and shadow workers, then maintenance until the March owner decision if no candidate passes a clean window (docs/consilium/plan.md section 4)
+User decision required: keep or stop the v2 capture and shadow workers; AWS key for Stage 2A; BIZ1 / ADR-0002; test-year wording
 ```
 
 ### Open-ended margin boundary closed (2026-10-07)
