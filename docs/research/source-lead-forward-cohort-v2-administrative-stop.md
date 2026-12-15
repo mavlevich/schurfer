@@ -176,3 +176,61 @@ If v2 is stopped, that read never happens, so the condition is replaced:
   Their continuation never extends v2: the deadline bounds the reader's query.
 - Waiting for passive v2 accrual does not hold the main development slot. The 2026-10-31
   reassessment remains a decision about spending and research direction.
+
+## Checkpoint record
+
+| Checkpoint | Evaluated (UTC)  | Matured qualified | Minimum | Decision | Artifact SHA-256                                                   |
+| ---------- | ---------------- | ----------------: | ------: | -------- | ------------------------------------------------------------------ |
+| 2026-10-31 | 2026-11-05 13:31 |                20 |      12 | continue | see `checkpoint-2026-10-31.json.sha256` on production              |
+| 2026-11-30 | 2026-12-15 00:59 |                24 |      28 | **stop** | `bc59e89f6474d075aca2a2470aed5924a4aa5b8cca1ee4853b4b9c4698e003ed` |
+
+**v2 is terminal: administratively stopped at the 2026-11-30 checkpoint.** The rule ran
+once with `make prod-hyp012-v2-administrative-stop` on 2026-12-15, on the owner's go,
+from the clean production checkout of `main` at
+`be0ef4f932f5450887bb7ec142744d483ea44322` (the rule's code is identical on `a0334d9`).
+It printed `stopped` with reason `accrual_below_rule:2026-11-30`. The 2026-11-30
+snapshot was final. The run was late, but the outcome does not depend on that:
+checkpoints are evaluated in order on fixed snapshots, so the 29 qualified captures
+visible on 2026-12-15 could not change the 2026-11-30 decision.
+
+- Claim row: `app.formal_read_claims`, study `HYP-012`, contract
+  `source_lead_forward_cohort_v2`, status `admin_stopped`, 24 closed capture ids,
+  `closed_capture_ids_sha256`
+  `2b05383a65f3e7b974055180ea5407071fc1a9f9f133f0d2ade36cec7d7955aa`.
+- Artifact: `runtime/research/hyp012-v2-administrative-stop/checkpoint-2026-11-30.json`
+  (5,213 bytes), its sidecar matches.
+- No book, quote, exit bar or return was read by the rule, by the read-only count that
+  preceded it on the same day, or by this record. It is a throughput no-go, not a `fail`.
+
+### Closed data windows
+
+Under [End of the v2 blind window](#end-of-the-v2-blind-window) item 2, no later study
+uses data of these assets, from any venue, inside these windows. Copied from the artifact's
+`closed_windows`; the artifact is authoritative.
+
+| Capture | Canonical asset  | From (entry)                | To (exit bar close)  |
+| ------: | ---------------- | --------------------------- | -------------------- |
+|    3370 | `asset:nom`      | 2026-10-01T16:28:36.766000Z | 2026-10-01T17:00:00Z |
+|    3447 | `asset:zro`      | 2026-10-03T14:06:44.559382Z | 2026-10-03T14:38:00Z |
+|    3449 | `asset:zro`      | 2026-10-03T14:18:44.106321Z | 2026-10-03T14:50:00Z |
+|    3455 | `asset:zro`      | 2026-10-03T16:08:15.041463Z | 2026-10-03T16:40:00Z |
+|    3456 | `asset:zro`      | 2026-10-03T16:36:06.272239Z | 2026-10-03T17:08:00Z |
+|    3458 | `asset:zro`      | 2026-10-03T17:40:02.701060Z | 2026-10-03T18:12:00Z |
+|    3459 | `asset:zro`      | 2026-10-03T19:14:41.137216Z | 2026-10-03T19:46:00Z |
+|    3524 | `asset:movr`     | 2026-10-05T08:53:39.505637Z | 2026-10-05T09:25:00Z |
+|    3537 | `asset:movr`     | 2026-10-05T12:52:56.152053Z | 2026-10-05T13:24:00Z |
+|    3538 | `asset:movr`     | 2026-10-05T14:16:57.030982Z | 2026-10-05T14:48:00Z |
+|    3541 | `asset:movr`     | 2026-10-05T14:52:17.082724Z | 2026-10-05T15:24:00Z |
+|    3835 | `asset:plume`    | 2026-10-11T22:11:30.891374Z | 2026-10-11T22:43:00Z |
+|    3837 | `asset:plume`    | 2026-10-11T22:32:33.705081Z | 2026-10-11T23:04:00Z |
+|    3861 | `asset:ava`      | 2026-10-13T14:30:12.605946Z | 2026-10-13T15:02:00Z |
+|    3909 | `asset:br`       | 2026-10-16T14:21:55.616467Z | 2026-10-16T14:53:00Z |
+|    3989 | `asset:chip`     | 2026-10-26T16:55:21.745190Z | 2026-10-26T17:27:00Z |
+|    4179 | `asset:blur`     | 2026-10-30T18:45:09.177338Z | 2026-10-30T19:17:00Z |
+|    4180 | `asset:blur`     | 2026-10-30T19:34:20.119705Z | 2026-10-30T20:06:00Z |
+|    4182 | `asset:blur`     | 2026-10-30T19:52:48.190990Z | 2026-10-30T20:24:00Z |
+|    4184 | `asset:blur`     | 2026-10-30T20:20:47.876040Z | 2026-10-30T20:52:00Z |
+|    4612 | `asset:pieverse` | 2026-11-09T11:20:50.693436Z | 2026-11-09T11:52:00Z |
+|    5266 | `asset:carv`     | 2026-11-20T11:49:12.843082Z | 2026-11-20T12:21:00Z |
+|    5323 | `asset:vvv`      | 2026-11-21T23:16:08.350524Z | 2026-11-21T23:48:00Z |
+|    5342 | `asset:br`       | 2026-11-22T15:55:37.871925Z | 2026-11-22T16:27:00Z |

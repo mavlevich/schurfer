@@ -61,19 +61,24 @@ that uses the same inputs. A coverage-only window stays usable for confirmation.
 
 ## Own capture (Schurfer collectors and cohorts)
 
-| Window                          | What                                                                     | Level                                             |
-| ------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------- |
-| 2026-07-22 to 2026-09-28        | Pump, source-lead, momentum-flow and radar studies (HYP-011 to HYP-030)  | outcomes                                          |
-| 2026-08-10 to 2026-09-14        | Monster-precursor work                                                   | outcomes                                          |
-| 2026-08-24T11:10Z to 2026-09-28 | Pump-short maker-entry prospective cohort: episode and venue counts only | coverage (2026-10-30)                             |
-| 2026-08-25 to 2026-09-28        | Liquidation cascade episode counts only (read 2026-09-06 on 12 days)     | coverage, outcomes to 09-06                       |
-| 2026-08-14 onward               | HYP-015 paper probes                                                     | outcomes (formal read 2026-11-05, reject_hold12h) |
-| From 2026-09-29                 | Every venue, every source                                                | HYP-012 v2 blind window                           |
+| Window                          | What                                                                     | Level                                                                                                                                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2026-07-22 to 2026-09-28        | Pump, source-lead, momentum-flow and radar studies (HYP-011 to HYP-030)  | outcomes                                                                                                                                                                                   |
+| 2026-08-10 to 2026-09-14        | Monster-precursor work                                                   | outcomes                                                                                                                                                                                   |
+| 2026-08-24T11:10Z to 2026-09-28 | Pump-short maker-entry prospective cohort: episode and venue counts only | coverage (2026-10-30)                                                                                                                                                                      |
+| 2026-08-25 to 2026-09-28        | Liquidation cascade episode counts only (read 2026-09-06 on 12 days)     | coverage, outcomes to 09-06                                                                                                                                                                |
+| 2026-08-14 onward               | HYP-015 paper probes                                                     | outcomes (formal read 2026-11-05, reject_hold12h)                                                                                                                                          |
+| From 2026-09-29                 | Every venue, every source                                                | HYP-012 v2 blind window, ended 2026-12-15 (v2 administratively stopped at the 2026-11-30 checkpoint): open only to studies registered after that, and the 24 closed v2 windows stay unread |
 
 The 2026-07 to 2026-09 own-capture period is the most reused data the program has.
 Nothing new is confirmed on it.
 
 ## Exposures inside the HYP-012 v2 blind window
+
+The blind window ended on 2026-12-15, when the administrative rule recorded the v2 stop
+([record](source-lead-forward-cohort-v2-administrative-stop.md#checkpoint-record)). Data
+from 2026-09-29 on may be used only by a study registered after that date, and the 24
+closed v2 windows listed there are never read by any study. The exposures below stay on record.
 
 One row per check or incident in which a market value from the window (a price, rate,
 spread or return) actually reached the output. Values are not copied here. Routine
