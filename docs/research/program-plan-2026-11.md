@@ -1,4 +1,7 @@
-# Program plan after the method retrospective (proposal, 2026-11-11)
+# Research program · November 2026
+
+The owner approved [Schurfer v3](#schurfer-v3) on 2026-12-15. It takes effect on merge.
+The earlier research decisions below remain in force outside the stated exceptions.
 
 Status, updated 2026-11-14: **track B is closed after B3a: both fixed taker exits
 fail and the frozen maker stage gets no budget ([closure](track-b-closure-2026-11-14.md)).
@@ -16,9 +19,57 @@ within the specifically accepted research scope. It follows the
 **Goal:** within three months, one candidate that has passed an untouched window and is
 in paper or LIVE_PROBE at USD 50, or a precise statement of what is missing to test one.
 
-**Stop rule:** if by **2027-02-11** no candidate has passed an untouched window, the
-program returns to maintenance until HYP-012 v2's read, and the owner decides in March
-whether to close the project or make one different attempt.
+**Trading stop rule.** If no trading candidate has passed an untouched window by
+**2027-02-11**, trading research returns to maintenance pending the March owner decision.
+A historical diagnostic, a wallet ranking or a better Radar score cannot pass this gate.
+
+## Schurfer v3
+
+The [r4 plan](../consilium/schurfer-v3/README.md) records the assignments and journals.
+After independent review, merge and handoff, the three leads may work in parallel.
+The [decision register](decision-register.md#schurfer-v3) records the stop criteria.
+These limited exceptions supersede conflicting November sequencing and exclusions.
+
+- Claude has three weeks for [ML-02](../consilium/schurfer-v3/claude-ml.md).
+  Permit this Radar experiment before a trading signal exists. Reuse the restored
+  HYP-032 snapshot. Keep lookbacks and complete 72-hour labels inside the discovery
+  year. Freeze variants and controls before outcomes, estimate power before ML8
+  and request an independent window separately.
+- GPT has one week for [Smart Money feasibility](../consilium/schurfer-v3/gpt-smart-money.md).
+  Start with documents, coverage and cost estimates. Historical and prospective
+  tests require separately approved protocols. No paid sample or collector is authorized.
+- Gemini has one week for [carry and operations planning](../consilium/schurfer-v3/gemini-carry.md).
+  Compare Bybit and OKX Europe. Choose at most one venue for historical A1 diagnostics.
+  Review worker dependencies without changing production. No new execution venue.
+
+Only the two analytics lines may continue through **2027-03-31** subject to their own
+stop criteria and iteration budgets. The owner decides any extension of an iteration.
+Assess each line separately in March. A positive diagnostic can justify a request
+for validation. It cannot authorize orders.
+
+### Data boundaries for v3
+
+All intervals below are UTC, left inclusive and right exclusive. The
+[administrative stop](source-lead-forward-cohort-v2-administrative-stop.md#checkpoint-record)
+ended the blanket HYP-012 v2 blind period. Keep the
+[24 closed intervals](source-lead-forward-cohort-v2-administrative-stop.md#closed-data-windows)
+across venues for each affected asset, including lookbacks, aggregates and labels.
+Pre-registration history stays historical. Drop overlapping episodes before reading.
+If the source cannot isolate forbidden data, stop.
+
+- Reserve BTC and ETH across all venues on `[2026-09-29, 2026-12-15)` for all tracks,
+  including benchmarks. Leave the backward holdout unassigned. No exam is scheduled.
+  The first full forward quarter after v2 ends on 2027-03-31, after the trading gate.
+- Maintain the HYP-031 test-year reservation. The only overlap allowed for Bybit C5
+  is [previously seen](seen-windows-registry.md#bybit-public-history) BTC/ETH funding
+  and four-hour spot and linear perpetual bars on `[2024-10-01, 2026-09-29)`.
+  No minute, tape or open interest data are released by this exception.
+- The alternative OKX Europe C5 branch needs native BTC/ETH spot, X-Perps and funding
+  from the first shared full day through 2026-09-28. Require metadata confirming
+  at least 90 consecutive full days before fetching. Without confirmation record
+  `INSUFFICIENT_DATA` without fetching. No global swap substitute or later dates.
+  Register one branch and its exact bounds before requesting data. Neither branch
+  provides independent evidence. I26 requires its own data decision.
 
 ## 1. Rules: laboratory and exam
 
@@ -53,9 +104,9 @@ whether to close the project or make one different attempt.
    paper or live run call the same function on the same record of what was known at
    decision time. A strategy whose paper or live signals cannot be reproduced from its
    recorded inputs stops at paper.
-6. **Unchanged:** the HYP-012 v2 blind window (nothing on or after 2026-09-29), the
-   seen-windows registry row before every fetch, Bybit USDT perpetuals as the only
-   execution venue, per-action approvals (below).
+6. Apply the [v3 boundaries](#data-boundaries-for-v3), record the registry row before
+   every fetch and keep per-action approvals. Bybit USDT perpetuals remain the only
+   derivatives execution venue.
 
 ## 2. How the tracks run (revised 2026-11-12)
 
@@ -82,8 +133,8 @@ gap. Preserve the other all-class B1 branch/snapshot, without a duplicate report
 or automatic threshold substitution. The [entry pilot](b2-entry-pilot-result-2026-11-13.md)
 is complete; execution identification remains unresolved. Discuss this result
 before a larger corpus or B3. The [power-method note](power-design-budget-2026-11-13.md)
-opens no new candidate and does not reopen track A. HYP-038 radar cases remain
-intake-only until v2's terminal state under their separate recorded boundary.
+opens no new candidate and does not reopen track A. HYP-038 radar cases retain
+their separate recorded boundary. The v2 stop grants no new read.
 
 **B3a completed 2026-11-14:** both fixed taker policies fail on mature negative
 net30 (-26.03 / -20.43 bps), after the owner separately authorized the formal
@@ -218,9 +269,9 @@ exploratory session, and their results are in the ledger.
 
 - **Bybit against Hyperliquid funding and basis:** excluded from the current budget, as a priority decision; the screen does not show the trade loses. The 2026-11-11 screen (817 settlements, 68 shared coins) found the funding difference at t (+44.6 bps) mostly gone over the next 4 hours (+11.8). Its best regime (8-hour Bybit contracts, short Bybit and long Hyperliquid for 4 hours, +51.2 gross) gets +28.5 of it from the basis. A short on Bybit returned +54.0 bps on average in the first minute after settlement (median +44.9, 95 of 97 regime A events, from the saved output), but Hyperliquid's price for that minute was not fetched (4-hour candles only), so whether the basis converges in the first minute, and how much would remain after t + 1 min, are unverified assumptions. Bybit's +-5 second funding warning concerns the seconds around t, not the whole first minute. The 1-hour regime is carried by five pumped coins. Venue access from Poland
   is still `unknown`. Ledger: "Bybit vs Hyperliquid (exploratory)".
-- **Hyperliquid positions as a feature:** closed for now. The public API returns current
-  positions, not their history for 2024 and 2025, so a decision-time feature cannot be
-  rebuilt on history.
+- **Hyperliquid positions as a feature.** The current-position endpoint cannot
+  reconstruct the 2024–2025 state. Section [Schurfer v3](#schurfer-v3) allows a
+  feasibility review of other sources. Using positions in a model needs a separate decision.
 
 ## 6. Capital: the registered scaling rule
 
@@ -235,23 +286,25 @@ checkpoints mostly test costs and risk, so the first steps are slow by design.
 
 ## 7. Calendar
 
-| When           | What                                                                                                   |
-| -------------- | ------------------------------------------------------------------------------------------------------ |
-| 11-11 to 11-17 | this plan reviewed and decided; 11-15 restore drill; ~11-17 disk growth reading                        |
-| 11-12 to 11-14 | B1, B2 pilot and B3a done; track B closed 11-14                                                        |
-| 11-14          | HYP-036 power audit and economic pilot: `stop_spending`                                                |
-| 11-30 00:00    | HYP-012 v2 checkpoint; evaluated from 12-01 as that cut, with the registered command on the owner's go |
-| 12-01 to 12-15 | (track B closed; no B3b or B4)                                                                         |
-| 12-15 to 01-15 | (no exam read; the HYP-031 test year stays unread)                                                     |
-| by 2027-02-11  | gate: a candidate in paper or live, or maintenance until March                                         |
+| When           | What                                                                            |
+| -------------- | ------------------------------------------------------------------------------- |
+| 11-11 to 11-17 | this plan reviewed and decided; 11-15 restore drill; ~11-17 disk growth reading |
+| 11-12 to 11-14 | B1, B2 pilot and B3a done; track B closed 11-14                                 |
+| 11-14          | HYP-036 power audit and economic pilot: `stop_spending`                         |
+| 11-30 00:00    | HYP-012 v2 checkpoint, administrative stop recorded 2026-12-15                  |
+| 12-01 to 12-15 | Track B closed. No B3b or B4.                                                   |
+| 12-15 to 01-15 | No exam read. HYP-031 stays reserved under the v3 boundaries.                   |
+| by 2027-02-11  | Trading gate above. Without an untouched-window pass, enter maintenance.        |
+| 2027-03-31     | Owner reviews ML-02 and Smart Money independently.                              |
 
 ## 8. Approvals and what does not change
 
-- **Owner go per action:** every fetch, every read of returns (laboratory or exam), every
-  deploy, migration and LIVE_PROBE start, every group 2 stop.
-- **Colleague:** design before building and one review before merge, per track.
-- **Production:** HYP-012 v2's capture keeps running; before each group 2 stop, check
-  whether v2 uses that source.
-- **Not in this plan:** new venues for execution, latency infrastructure, liquidation-map
-  trading, machine learning before a working signal exists, HYP-024 and the other closed
-  lines.
+- **Owner approval per action** covers each fetch, returns read, storage transfer
+  (including ML3), paid request, production change, deploy, migration, worker stop
+  and LIVE_PROBE start. Record the scope and date before the action.
+- **Review** requires agreement on design before building and independent review
+  before merge. Register data use and variants in the appropriate ledgers.
+- **Production** stays unchanged. Map dependencies and rollback before requesting
+  any v2 capture, shadow or group 2 change.
+- **Excluded** are new execution venues, latency infrastructure, liquidation-map
+  trading, early ML outside ML-02, HYP-024 and other closed lines.

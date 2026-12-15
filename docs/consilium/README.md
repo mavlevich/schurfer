@@ -9,6 +9,12 @@ The owner opened this on 2026-11-15: every participant brings their own question
 ideas, and nothing is off the table. Rules, architecture, capital and tactics may all
 be questioned here.
 
+## Schurfer v3
+
+Start a new session with the [v3 plan and progress log](schurfer-v3/README.md).
+It links to the Claude, GPT and Gemini checklists and records which steps have been approved.
+The program plan and decision register remain authoritative.
+
 ## Files
 
 | File                       | What it holds                                                   | Who edits                                |

@@ -20,6 +20,31 @@ maintained truth. A "continue" here means a candidate advances to its next regis
 step; it never means a proven, promotable trading edge. Every metric is standalone
 after-cost economics unless explicitly labelled a paired difference.
 
+## Schurfer v3
+
+Owner decision, 2026-12-15, r4. The [program amendment](program-plan-2026-11.md#schurfer-v3)
+sets the permitted scope after merge. Keep the 2027-02-11 untouched-window trading gate.
+Only ML-02 and Smart Money may continue as analytics through 2027-03-31.
+Reserve the backward holdout and 2026-09-29 through 2026-12-14 UTC for BTC and ETH
+across venues. Neither is assigned. Keep the HYP-031 reservation and all
+[24 exclusions](source-lead-forward-cohort-v2-administrative-stop.md#closed-data-windows).
+
+- [ML-02](../consilium/schurfer-v3/claude-ml.md) requires sufficient power before
+  validation. On an independent window require at least 1/70 paired Precision@10 lift,
+  a positive lower 95% bound, positive lift without the best week, no loss to high
+  volatility and nonnegative beta-adjusted basket return. Stop on a powered miss.
+- [Smart Money](../consilium/schurfer-v3/gpt-smart-money.md) starts with feasibility.
+  Require reproducible selection, dated coverage, costs and disjoint periods before
+  requesting a protocol. No comparable OI and LSR means insufficient data for SM-02.
+- [Carry](../consilium/schurfer-v3/gemini-carry.md) must exceed both A0 and 5% annualized
+  on all allocated capital under conservative costs within the registered risk limits
+  to request independent evaluation. Stop on a measured miss.
+
+Record insufficient evidence separately. None of these results passes the trading gate.
+Each read and production action needs its own approval. Administrative closure of
+[HYP-012 v2](source-lead-forward-cohort-v2-administrative-stop.md#checkpoint-record)
+does not authorize a worker shutdown or a formal cohort read.
+
 ## Confirmed facts (with references)
 
 - **HYP-012 cohort v2 registered; v1 closed (2026-09-26).** Qualification v4 selects the
