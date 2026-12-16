@@ -1,6 +1,7 @@
 # Research program · November 2026
 
-The owner approved [Schurfer v3](#schurfer-v3) on 2026-12-15. It takes effect on merge.
+The owner approved [Schurfer v3](#schurfer-v3) on 2026-12-15 (#643) and proposed the
+targeted r5 Carry C1–C2 venue-screening amendment on 2026-12-16. It takes effect on merge.
 The earlier research decisions below remain in force outside the stated exceptions.
 
 Status, updated 2026-11-14: **track B is closed after B3a: both fixed taker exits
@@ -25,7 +26,8 @@ A historical diagnostic, a wallet ranking or a better Radar score cannot pass th
 
 ## Schurfer v3
 
-The [r4 plan](../consilium/schurfer-v3/README.md) records the assignments and journals.
+The [v3 plan](../consilium/schurfer-v3/README.md) (r4 baseline, r5 Carry C1–C2 amendment)
+records the assignments and journals.
 After independent review, merge and handoff, the three leads may work in parallel.
 The [decision register](decision-register.md#schurfer-v3) records the stop criteria.
 These limited exceptions supersede conflicting November sequencing and exclusions.
@@ -38,9 +40,14 @@ These limited exceptions supersede conflicting November sequencing and exclusion
 - GPT has one week for [Smart Money feasibility](../consilium/schurfer-v3/gpt-smart-money.md).
   Start with documents, coverage and cost estimates. Historical and prospective
   tests require separately approved protocols. No paid sample or collector is authorized.
-- Gemini has one week for [carry and operations planning](../consilium/schurfer-v3/gemini-carry.md).
-  Compare Bybit and OKX Europe. Choose at most one venue for historical A1 diagnostics.
-  Review worker dependencies without changing production. No new execution venue.
+- Gemini has one week for [carry and operations planning](../consilium/schurfer-v3/gemini-carry.md),
+  starting with a two-working-day venue and two-venue-pair screen (C1–C2) across
+  EEA-regulated CEXs, global/derivatives CEXs (filtered for Poland retail eligibility),
+  non-custodial perpetual DEXs and two-venue combinations (accounting for non-nettable
+  collateral, transfer costs and single-leg liquidation risk). Do not run calculations on
+  newly added venues until the r5 amendment passes review. Choose at most one venue or
+  fixed two-venue pair for historical A1 diagnostics, or stop with reason. Review worker
+  dependencies without changing production. No new execution venue.
 
 Only the two analytics lines may continue through **2027-03-31** subject to their own
 stop criteria and iteration budgets. The owner decides any extension of an iteration.
@@ -64,12 +71,15 @@ If the source cannot isolate forbidden data, stop.
   is [previously seen](seen-windows-registry.md#bybit-public-history) BTC/ETH funding
   and four-hour spot and linear perpetual bars on `[2024-10-01, 2026-09-29)`.
   No minute, tape or open interest data are released by this exception.
-- The alternative OKX Europe C5 branch needs native BTC/ETH spot, X-Perps and funding
-  from the first shared full day through 2026-09-28. Require metadata confirming
-  at least 90 consecutive full days before fetching. Without confirmation record
-  `INSUFFICIENT_DATA` without fetching. No global swap substitute or later dates.
-  Register one branch and its exact bounds before requesting data. Neither branch
-  provides independent evidence. I26 requires its own data decision.
+- Any non-Bybit C5 branch (OKX Europe, or another venue or fixed two-venue pair selected
+  under r5 after review) needs native BTC/ETH legs and funding from the first shared full
+  UTC day through 2026-09-28 (`[T0, 2026-09-29)`). Require metadata confirming at least
+  90 consecutive full UTC days of shared native history before fetching. Without
+  confirmation record `INSUFFICIENT_DATA` without fetching. Respect
+  [seen-windows exposures](seen-windows-registry.md) and the 24 closed intervals above.
+  No global swap or cross-venue proxy substitute and no dates on or after 2026-09-29.
+  Register at most one branch and its exact bounds before requesting data. No historical
+  C5 branch provides independent evidence. I26 requires its own data decision.
 
 ## 1. Rules: laboratory and exam
 

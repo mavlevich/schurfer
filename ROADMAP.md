@@ -8,7 +8,7 @@ Update only these four lines after every merge -- this is the fast-path
 status check, not a place for narrative.
 
 ```
-Current primary: Schurfer v3 r4 research only (docs/consilium/schurfer-v3/README.md). No trading candidate. HYP-012 v2 stopped administratively at 24/28 on the November checkpoint, recorded 2026-12-15. The 24 exclusions remain.
+Current primary: Schurfer v3 research only (r4 #643; Carry C1-C2 r5 amendment, docs/consilium/schurfer-v3/README.md). No trading candidate. HYP-012 v2 stopped administratively at 24/28 on the November checkpoint, recorded 2026-12-15. The 24 exclusions remain.
 State: DRY_RUN, AUTO_TRADE off, no trading credentials. Live chain idle. Group 1 stopped. Group 2 unchanged. Bybit remains the sole execution venue. USD 5,000 working capital, 5% annual hurdle. No established net edge.
 Next: after P5, Claude checks ML-02 inputs (ML2), GPT maps Hyperliquid sources (HL1), Gemini compares carry venues (C1) and coordinates reports. Trading gate 2027-02-11. Analytics review 2027-03-31.
 User decision required: each fetch, returns read, storage transfer including ML3, paid request and production action including worker stops. Hold both reserves. Stage 2A, BIZ1 / ADR-0002 and test-year wording stay deferred.
