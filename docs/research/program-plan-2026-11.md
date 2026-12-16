@@ -44,9 +44,11 @@ These limited exceptions supersede conflicting November sequencing and exclusion
   starting with a two-working-day venue and two-venue-pair screen (C1–C2) across
   EEA-regulated CEXs, global/derivatives CEXs (filtered for Poland retail eligibility),
   non-custodial perpetual DEXs and two-venue combinations (accounting for non-nettable
-  collateral, transfer costs and single-leg liquidation risk). Do not run calculations on
-  newly added venues until the r5 amendment passes review. Choose at most one venue or
-  fixed two-venue pair for historical A1 diagnostics, or stop with reason. Review worker
+  collateral, transfer costs and single-leg liquidation risk, plus formula-and-tariff-only
+  required-yield comparisons across USD 5,000 / 25,000 / 100,000 with zero market reads).
+  Do not run market-data calculations on newly added venues until the r5 amendment passes
+  review. Choose at most one venue or fixed two-venue pair for historical A1 diagnostics
+  at the registered USD 5,000 working capital, or stop with reason. Review worker
   dependencies without changing production. No new execution venue.
 
 Only the two analytics lines may continue through **2027-03-31** subject to their own
