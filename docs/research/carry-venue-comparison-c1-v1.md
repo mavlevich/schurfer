@@ -1,8 +1,8 @@
 # Carry venue and two-venue comparison (C1 v1): EEA retail eligibility, collateral, fees and archive metadata
 
-Status: **C1 documentation and archive-metadata report (`v1`), written `2026-12-16` from
-`origin/main` `01daf5f` on top of the `r5` Carry `C1–C2` scope amendment (`a152f6a`,
-pending review).**
+Status: **C1 documentation, tariff-formula scale analysis (`USD 5k / 25k / 100k`) and
+archive-metadata report (`v1`), written `2026-12-16` from `origin/main` `01daf5f` on top of
+the `r5` Carry `C1–C2` scope amendment (`2a211de`, pending review).**
 
 - **Checklist and journal:** [Gemini Carry card](../consilium/schurfer-v3/gemini-carry.md)
 - **Program scope:** [Schurfer v3 program amendment](program-plan-2026-11.md#schurfer-v3)
@@ -19,13 +19,15 @@ pending review).**
    Owner-specific account eligibility is recorded as `unknown` across every venue until
    explicitly confirmed by the owner. Venue screening is not restricted to pre-existing
    accounts.
-3. **No `C2` calculations on newly added venues prior to `r5` review.**
-   Per the owner's `2026-12-16` authorization, this document establishes the `C1`
-   factual matrix (Poland Retail regulatory status under MiCA / MiFID II, contract and
-   collateral mechanics, base-tier fee schedules at **USD 5,000** working capital,
-   two-venue structural constraints, and `C5` archive coverage before `2026-09-29 00:00 UTC`).
-   Numerical `C2` break-even funding and basis thresholds across holding horizons for newly
-   added venues wait for review of the `r5` amendment.
+3. **Formula-and-tariff-only required-yield scale table (`USD 5k / 25k / 100k`); no market
+   reads.**
+   Per the owner's `2026-12-16` authorization, Section 4 adds a purely analytical
+   break-even funding / basis table across **USD 5,000**, **USD 25,000** and **USD 100,000**
+   derived solely from published exchange fee tiers, asset-balance / Portfolio Margin
+   thresholds, collateral haircuts and fixed network transfer fees (using the repository's
+   [`stage-2c-paper-screens-v1.md`](stage-2c-paper-screens-v1.md) notation). No market data
+   calculations on newly added venues are performed until `r5` passes review, and **USD
+   5,000** remains the registered working capital for `C4`/`C5`.
 
 ---
 
@@ -61,13 +63,13 @@ charges and funding.
 
 ### 2.1 Group A — EEA-regulated CEXs (MiFID II derivatives + MiCA spot)
 
-| Venue (EU entities)                                                                                                | Poland Retail legal status · Account status                                                                    | API (Spot / Deriv / Funding)                                       | Spot & BTC/ETH derivatives · Funding grid                                                                                                | Settlement & quote currency                                            |                             Spot fee M / T (bps) |                        Deriv fee M / T (bps) |  4-leg fee RT: Maker / Taker (bps) | Unified collateral, haircuts & borrow / conversion rules                                                                                                                                                                                                                                                                                                                                         | Archive coverage `< 2026-09-29` (`>= 90d` native rule) & registry status                                                                                                                                                                                                                                                                                              |
-| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | -----------------------------------------------: | -------------------------------------------: | ---------------------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **OKX Europe** (`OKX Financial Ltd`, Malta MiFID II + MiCA)                                                        | **YES** (MiFID appropriateness test, `<= 10x`, NBP) · Account: `unknown`                                       | **YES** (`OKX v5` REST/WS; `X-Perps` under `instType=FUTURES`)     | Spot + **`X-Perps`** (60-month expiry futures with funding, 8 h default); standard dated `I26` EEA retail availability unconfirmed       | `USDC`, `EUR` (MiCA-compliant quotes)                                  |                                   `8.0` / `10.0` |                                `2.0` / `5.0` |                **`20.0` / `30.0`** | **Unified Multi-Currency Cross-Margin.** Spot `BTC`/`ETH` back `X-Perps` at **`0.98` discount ratio (`2.0%` haircut, Tier 1)**. Negative cash equity triggers auto-borrow interest if cash buffer is exhausted. High capital efficiency at USD 5,000.                                                                                                                                            | **UNCONFIRMED (`GAP`).** `X-Perps` announced `2026-04-15` (~166 d before `2026-09-29`), **but** REST `funding-rate-history` keeps up to **3 months** from query date (`~2026-09-17` on `2026-12-16`, leaving `< 15 d` in window). Passing `>= 90d` requires confirming `*-XPERP-*` files in bulk `okx.com/historical-data` back to `<= 2026-07-01`. Registry: unseen. |
-| **Kraken Pro / Derivatives** (`Payward Europe Digital Solutions Ltd`, Cyprus MiFID II MTF + MiCA)                  | **YES** (MiFID MTF retail, `<= 10x`) · Account: `unknown`                                                      | **YES** (Spot REST/WS + Futures `v3` `historical-funding-rates`)   | Spot + **Linear Multi-Collateral Perps** (`PF_XBTUSD`, `PF_ETHUSD`, **1 h** funding) + **Fixed-Maturity Dated Futures** (`I26` eligible) | `USD` valuation/PnL settlement; `EUR`, `USDC`, `BTC`, `ETH` collateral |                                  `25.0` / `40.0` |                                `2.0` / `5.0` |                **`54.0` / `90.0`** | **Multi-Collateral Futures Wallet** (free internal transfer from Kraken Spot). Haircuts: **`BTC 1.0%` (`0.99` weight), `ETH 1.0%`, `EUR 0.0%`, `USDC 0.5%`, `USD 0.0%`**. No ongoing borrow to hold spot-equivalent collateral; if `USD` balance drops `< 0` for fees/losses, auto-conversion charges **`20 bps` (`0.2%`)** in ascending haircut order (avoidable via `USD`/`USDC` cash buffer). | **CONFIRMED (`>> 90d`).** Full multi-year native funding history via `GET /derivatives/api/v3/historical-funding-rates` since inception + downloadable Spot OHLCVT CSVs and Futures candles covering `[2024-10-01, 2026-09-29)`. Registry: unseen (`clean`).                                                                                                          |
-| **Coinbase Advanced (EEA)** (`Coinbase Financial Services Europe Ltd`, Cyprus MiFID II + MiCA)                     | **YES** (Poland + 26 EEA states via MiFID entity, `<= 10x`) · Account: `unknown`                               | **YES** (Advanced Trade REST/WS + `get_funding_rate_history`)      | Spot + **Perpetual-style Futures** (`BTC-PERP`, `ETH-PERP`, **1 h** funding); no retail dated `I26`                                      | `USDC` settlement; `EUR`/`USDC` onboarding                             | `25.0` / `50.0` _(up to `50/90` by tier/region)_ | `0.0` / `3.0` _(promo/base active schedule)_ | **`50.0` / `106.0`** _(or higher)_ | Separate derivatives portfolio with **opt-in Multi-Asset Collateral** (`USDC`, `BTC`, `ETH` with dynamic risk haircuts). High Tier-1 spot fee dominates short-horizon turnover.                                                                                                                                                                                                                  | **PARTIAL / NEEDS IDENTITY CHECK.** API exposes hourly funding history, but `C4` must confirm whether EEA MiFID retail orders route to an identical native contract/book as Coinbase International (`Bermuda`) or a distinct EU book (no offshore proxy allowed). Registry: unseen.                                                                                   |
-| **Bitstamp (by Robinhood)** (`Bitstamp Financial Services Ltd`, Slovenia ATVP MiFID II MTF + Luxembourg CSSF MiCA) | **YES** (30 EEA states MiFID MTF rollout `2026-04`) · Account: `unknown`                                       | **YES** (HTTP/WS `v2` + `collateral_currencies` & funding history) | Spot + **Cash-settled Perpetuals** (**8 h** funding at `00/08/16 UTC`); no retail dated `I26`                                            | `USD` / `USDC` / `EUR`                                                 |                                  `30.0` / `40.0` |      **`-0.5`** / **`1.5`** _(maker rebate)_ |                **`59.0` / `83.0`** | **Unified Margin.** Published static haircuts: **`USD 0.0%`, `EUR 0.8%`, `BTC 5.0%` (`0.95` weight)**; **`ETH` collateral haircut not listed in static trio** (must verify via `/api/v2/collateral_currencies/`). Very cheap perp leg, expensive Tier-1 spot leg.                                                                                                                                | **LIKELY `>= 90d`, NEEDS METADATA CHECK.** EEA retail launch `2026-04` (engine feeds from `2025-10-07`), giving ~5+ months before `2026-09-29`, subject to verifying native REST archive pagination depth without reading values. Registry: unseen.                                                                                                                   |
-| **Crypto.com Exchange (EEA)** (`Foris DAX MT Ltd` Malta MiCA + Cyprus CySEC MiFID II)                              | **PARTIAL / ROLLOUT** (MiCA + CySEC MiFID passporting; Poland retail perp gate `unknown`) · Account: `unknown` | **YES** (Exchange REST/WS)                                         | Spot + Linear Perpetuals                                                                                                                 | `USDC`, `USD`, `EUR`                                                   |                                  `25.0` / `50.0` |            `2.0` / `4.0` _(up to `5.0/7.0`)_ |               **`54.0` / `108.0`** | Cross-margin haircuts apply; low fees require `CRO` staking. Strictly dominated on un-staked retail fees and documentation transparency by OKX Europe and Kraken Pro.                                                                                                                                                                                                                            | REST/archive endpoints exist, but EEA MiFID entity instrument segregation vs global book is unverified. Registry: unseen.                                                                                                                                                                                                                                             |
+| Venue (EU entities)                                                                                                | Poland Retail legal status · Account status                                                                    | API (Spot / Deriv / Funding)                                       | Spot & BTC/ETH derivatives · Funding grid                                                                                                | Settlement & quote currency                                            |                                                                                                         Spot fee M / T (bps) |                        Deriv fee M / T (bps) |                                   4-leg fee RT: Maker / Taker (bps) | Unified collateral, haircuts & borrow / conversion rules                                                                                                                                                                                                                                                                                                                                         | Archive coverage `< 2026-09-29` (`>= 90d` native rule) & registry status                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------: | -------------------------------------------: | ------------------------------------------------------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **OKX Europe** (`OKX Financial Ltd`, Malta MiFID II + MiCA)                                                        | **YES** (MiFID appropriateness test, `<= 10x`, NBP) · Account: `unknown`                                       | **YES** (`OKX v5` REST/WS; `X-Perps` under `instType=FUTURES`)     | Spot + **`X-Perps`** (60-month expiry futures with funding, 8 h default); standard dated `I26` EEA retail availability unconfirmed       | `USDC`, `EUR` (MiCA-compliant quotes)                                  |                                                                                                               `8.0` / `10.0` |                                `2.0` / `5.0` |                                                 **`20.0` / `30.0`** | **Unified Multi-Currency Cross-Margin.** Spot `BTC`/`ETH` back `X-Perps` at **`0.98` discount ratio (`2.0%` haircut, Tier 1)**. Negative cash equity triggers auto-borrow interest if cash buffer is exhausted. High capital efficiency at USD 5,000.                                                                                                                                            | **UNCONFIRMED (`GAP`).** `X-Perps` announced `2026-04-15` (~166 d before `2026-09-29`), **but** REST `funding-rate-history` keeps up to **3 months** from query date (`~2026-09-17` on `2026-12-16`, leaving `< 15 d` in window). Passing `>= 90d` requires confirming `*-XPERP-*` files in bulk `okx.com/historical-data` back to `<= 2026-07-01`. Registry: unseen. |
+| **Kraken Pro / Derivatives** (`Payward Europe Digital Solutions Ltd`, Cyprus MiFID II MTF + MiCA)                  | **YES** (MiFID MTF retail, `<= 10x`) · Account: `unknown`                                                      | **YES** (Spot REST/WS + Futures `v3` `historical-funding-rates`)   | Spot + **Linear Multi-Collateral Perps** (`PF_XBTUSD`, `PF_ETHUSD`, **1 h** funding) + **Fixed-Maturity Dated Futures** (`I26` eligible) | `USD` valuation/PnL settlement; `EUR`, `USDC`, `BTC`, `ETH` collateral | `40.0` / `80.0` _(`$0+`; `30/60` at `$2.5k+`; `22/38` at `AoP >= $20k`; `15/30` at `AoP >= $100k`; legacy regional `25/40`)_ |                                `2.0` / `5.0` | **`75.4` / `170.0`** _(`$5k` AoP; drops to `34/70` at `$100k` AoP)_ | **Multi-Collateral Futures Wallet** (free internal transfer from Kraken Spot). Haircuts: **`BTC 1.0%` (`0.99` weight), `ETH 1.0%`, `EUR 0.0%`, `USDC 0.5%`, `USD 0.0%`**. No ongoing borrow to hold spot-equivalent collateral; if `USD` balance drops `< 0` for fees/losses, auto-conversion charges **`20 bps` (`0.2%`)** in ascending haircut order (avoidable via `USD`/`USDC` cash buffer). | **CONFIRMED (`>> 90d`).** Full multi-year native funding history via `GET /derivatives/api/v3/historical-funding-rates` since inception + downloadable Spot OHLCVT CSVs and Futures candles covering `[2024-10-01, 2026-09-29)`. Registry: unseen (`clean`).                                                                                                          |
+| **Coinbase Advanced (EEA)** (`Coinbase Financial Services Europe Ltd`, Cyprus MiFID II + MiCA)                     | **YES** (Poland + 26 EEA states via MiFID entity, `<= 10x`) · Account: `unknown`                               | **YES** (Advanced Trade REST/WS + `get_funding_rate_history`)      | Spot + **Perpetual-style Futures** (`BTC-PERP`, `ETH-PERP`, **1 h** funding); no retail dated `I26`                                      | `USDC` settlement; `EUR`/`USDC` onboarding                             |                                                                             `25.0` / `50.0` _(up to `50/90` by tier/region)_ | `0.0` / `3.0` _(promo/base active schedule)_ |                                  **`50.0` / `106.0`** _(or higher)_ | Separate derivatives portfolio with **opt-in Multi-Asset Collateral** (`USDC`, `BTC`, `ETH` with dynamic risk haircuts). High Tier-1 spot fee dominates short-horizon turnover.                                                                                                                                                                                                                  | **PARTIAL / NEEDS IDENTITY CHECK.** API exposes hourly funding history, but `C4` must confirm whether EEA MiFID retail orders route to an identical native contract/book as Coinbase International (`Bermuda`) or a distinct EU book (no offshore proxy allowed). Registry: unseen.                                                                                   |
+| **Bitstamp (by Robinhood)** (`Bitstamp Financial Services Ltd`, Slovenia ATVP MiFID II MTF + Luxembourg CSSF MiCA) | **YES** (30 EEA states MiFID MTF rollout `2026-04`) · Account: `unknown`                                       | **YES** (HTTP/WS `v2` + `collateral_currencies` & funding history) | Spot + **Cash-settled Perpetuals** (**8 h** funding at `00/08/16 UTC`); no retail dated `I26`                                            | `USD` / `USDC` / `EUR`                                                 |                                                                                                              `30.0` / `40.0` |      **`-0.5`** / **`1.5`** _(maker rebate)_ |                                                 **`59.0` / `83.0`** | **Unified Margin.** Published static haircuts: **`USD 0.0%`, `EUR 0.8%`, `BTC 5.0%` (`0.95` weight)**; **`ETH` collateral haircut not listed in static trio** (must verify via `/api/v2/collateral_currencies/`). Very cheap perp leg, expensive Tier-1 spot leg.                                                                                                                                | **LIKELY `>= 90d`, NEEDS METADATA CHECK.** EEA retail launch `2026-04` (engine feeds from `2025-10-07`), giving ~5+ months before `2026-09-29`, subject to verifying native REST archive pagination depth without reading values. Registry: unseen.                                                                                                                   |
+| **Crypto.com Exchange (EEA)** (`Foris DAX MT Ltd` Malta MiCA + Cyprus CySEC MiFID II)                              | **PARTIAL / ROLLOUT** (MiCA + CySEC MiFID passporting; Poland retail perp gate `unknown`) · Account: `unknown` | **YES** (Exchange REST/WS)                                         | Spot + Linear Perpetuals                                                                                                                 | `USDC`, `USD`, `EUR`                                                   |                                                                                                              `25.0` / `50.0` |            `2.0` / `4.0` _(up to `5.0/7.0`)_ |                                                **`54.0` / `108.0`** | Cross-margin haircuts apply; low fees require `CRO` staking. Strictly dominated on un-staked retail fees and documentation transparency by OKX Europe and Kraken Pro.                                                                                                                                                                                                                            | REST/archive endpoints exist, but EEA MiFID entity instrument segregation vs global book is unverified. Registry: unseen.                                                                                                                                                                                                                                             |
 
 ### 2.2 Group B — Global and derivatives-specialist CEXs (Poland Retail MiCA / MiFID II filter)
 
@@ -105,7 +107,97 @@ deferred until `r5` review completes.)
 
 ---
 
-## 4. `C1` audit of `C5` historical data availability (`< 2026-09-29 00:00 UTC`)
+## 4. Required annualized yield across capital scales (`USD 5k / 25k / 100k`, formula & tariffs only)
+
+To separate structures that fail universally from structures that are penalized solely by
+small-account fee tiers, fixed transfer fees or Portfolio Margin minimums at **USD 5,000**,
+this section evaluates the **required annualized gross funding rate (or entry basis)
+$f_{\text{req}}(C, D)$** at $C \in \{\text{USD } 5{,}000,\ \text{USD } 25{,}000,\ \text{USD } 100{,}000\}$
+using **zero market data** and the exact Stage 2C capital-hurdle equation from
+[`stage-2c-paper-screens-v1.md`](stage-2c-paper-screens-v1.md):
+
+$$f_{\text{req}}(C, D) = \frac{H - (1 - \alpha(C))\,r_b}{\alpha(C)} + c_{\text{RT}}(C)\cdot\frac{365}{D}, \qquad c_{\text{RT}}(C) = f_{\text{4-leg}}(C) + 2x(C) + \frac{F_{\text{fixed}}}{N(C)}$$
+
+### 4.1 Fixed analytical assumptions (zero market values read)
+
+- **Hurdle on all reserved capital:** $H = 5.00\%\text{/yr}$ (`USD 250 / 1,250 / 5,000` per
+  year), unverified idle-buffer interest $r_b = 0\%$ across all rows (matching the
+  no-interest baseline of [`stage-2c-measure-v1.md`](stage-2c-measure-v1.md)).
+- **Hedged notional share $\alpha(C) = N / C$ (`Favorable / Conservative` corners):**
+  - _Unified Multi-Collateral (`0.98–0.99` BTC/ETH weight):_ **`0.88 / 0.75`** (`OKX Europe`,
+    `Kraken Multi-Collateral`, `Bybit Global UTA`, and **`Hyperliquid` at `USD 25k / 100k`
+    where `> USD 10,000` unlocks Portfolio Margin**; `TV-2` uses `0.85 / 0.72` at `USD 5k`
+    and `0.88 / 0.75` at `USD 25k+` to hold a dedicated USD fee buffer on Kraken).
+  - _Unified Multi-Collateral (`0.95` or dynamic weight):_ **`0.85 / 0.72`** (`Bitstamp`,
+    `Coinbase Advanced`).
+  - _Non-Nettable Split Collateral (`Spot` outside `Perp` margin):_ **`0.60 / 0.50`**
+    (survives a `+67% / +100%` rally before manual cross-wallet rescue: **`Hyperliquid` at
+    `USD 5k`** below its `USD 10k` Portfolio Margin floor, and **`TV-1` at all scales**).
+  - _Cross-Venue `Perp-vs-Perp` (`TV-3`):_ **`0.80 / 0.50`** (`50/50` `USDC` split across two
+    independent liquidation engines; note `TV-3` requires a **net funding differential**
+    $f_{\text{short}} - f_{\text{long}}$, not a single venue's gross rate).
+- **Scale-dependent official fee & threshold transitions (for $D = 90\text{d}$, 30-day
+  rolling volume resets to zero before exit, so **point-in-time asset/AoP tiers** govern
+  cold entry and exit):**
+  - **Hyperliquid:** Tier 0 fees (`4.0/7.0` spot, `1.5/4.5` perp = `11.0/23.0 bps` 4-leg) at
+    all three scales (`14d` weighted volume `< USD 5M`), **but crossing `> USD 10,000`
+    account value unlocks Portfolio Margin** (`\alpha` jumps from `0.60/0.50` at `USD 5k` to
+    `0.88/0.75` at `USD 25k` and `USD 100k`, plus borrowable idle USDC earns protocol lend
+    yield $r_b > 0$, conservatively omitted here).
+  - **OKX Europe:** Regular Tier (`8.0/10.0` spot, `2.0/5.0` `X-Perps` = `20.0/30.0 bps`) at
+    `USD 5k` and `USD 25k`; **at `USD 100k`, `>= USD 100,000` asset balance grants immediate
+    `VIP 1` from Trade #1** (`6.75/8.0` spot, `1.6/4.5` futures = `16.7/25.0 bps`).
+  - **Kraken Pro:** Immediate **Assets on Platform (`AoP`)** qualification cuts Spot fees
+    from **`40/80 bps`** (`$0–2.5k`) / **`30/60 bps`** (`$2.5k–10k`) at `USD 5k` (`35.7 bps`
+    sliced maker / `80.0 bps` single-clip taker) to **Tier 3 `22/38 bps`** at `USD 25k`
+    (`AoP >= USD 20k`) and **Tier 5 `15/30 bps`** at `USD 100k` (`AoP >= USD 100k`), while
+    Futures stay `2.0/5.0 bps`. _(Under Kraken's legacy `25/40 bps` regional spot bracket,
+    the `USD 5k` `90d` row improves from `8.98% / 14.37%` to `8.12% / 11.13%`.)_
+  - **Bitstamp & Coinbase Advanced:** Entry spot tiers (`30/40` and `25/50 bps` at `USD 5k`)
+    step down across `$10k–$50k` (`~20/30` and `25/40 bps` at `USD 25k`) and `$100k+` /
+    `USDC`-balance tiers (`~12/22` and `10/20 bps` at `USD 100k`).
+- **Non-fee slippage/spread ($2x$, both legs round-trip) & fixed network fees
+  ($F_{\text{fixed}}$ per cycle):** $2x = 6.0 / 20.0\text{ bps}$ (`Fav / Cons`, matching
+  [`stage-2c-paper-screens-v1.md`](stage-2c-paper-screens-v1.md) `x = 3 / 10 bps` per leg)
+  at `USD 5k` and `USD 25k`; at `USD 100k`, sliced limit execution keeps $2x_{\text{fav}} =
+  6.0\text{ bps}$ while conservative single-clip taker adds depth buffer ($2x_{\text{cons}} =
+  24.0\text{ bps}$ on deep books OKX/Kraken/Hyperliquid/Bybit; `30.0 bps` on thinner EU
+  books Bitstamp/Coinbase). Fixed bridge/withdrawal fees per cycle: `USD 0` single-venue
+  CEX; `USD 2 / 5` on Hyperliquid Arbitrum onboarding; `USD 3 / 6` on `TV-1` & `TV-3`;
+  `USD 6 / 16` on `TV-2` (two L1 BTC/ETH transfers).
+
+### 4.2 Summary matrix: required annualized gross funding / entry basis (`Favorable Maker / Conservative Taker`, % per year)
+
+| Venue / Construction (Poland Retail status)                                             | Total all-in RT cost $c_{\text{RT}}$ (`$5k` → `$25k` → `$100k`, Fav / Cons bps) | `D = 90d` hold: **`USD 5,000`** (Fav / Cons %/yr) | `D = 90d` hold: **`USD 25,000`** (Fav / Cons %/yr) | `D = 90d` hold: **`USD 100,000`** (Fav / Cons %/yr) | `D = 30d` hold: **`$5k` → `$25k` → `$100k`** (Fav / Cons %/yr) | Scaling regime diagnosis (`$5k` vs `$25k / $100k`)                                                                                                                                                           |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------: | ------------------------------------------------: | -------------------------------------------------: | --------------------------------------------------: | -------------------------------------------------------------: | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **OKX Europe** · Unified Spot + `X-Perps` _(Poland Retail: **YES**)_                    |                                         `26.0/50.0` → `26.0/50.0` → `22.7/49.0` |                               **`6.74% / 8.69%`** |                                **`6.74% / 8.69%`** |                                 **`6.60% / 8.65%`** |                  `8.85/12.75%` → `8.85/12.75%` → `8.44/12.63%` | **Best at `USD 5k`** among legal EEA venues (flat low fees from dollar one; modest `VIP 1` gain at `$100k`), **gated on resolving `X-Perps` bulk archive**.                                                  |
+| **Hyperliquid Single-Venue** · `HyperCore` Spot + Perp _(Non-custodial DEX)_            |                                         `23.7/63.0` → `17.9/45.7` → `17.2/47.7` |                 `9.29% / 12.55%` _(No PM: split)_ |               **`6.41% / 8.52%`** _(PM unlocked!)_ |                **`6.38% / 8.60%`** _(PM unlocked!)_ |         `11.21/17.66%` → **`7.86/12.22%`** → **`7.78/12.47%`** | **BIGGEST SCALING FLIP:** penalized at `$5k` (`<= $10k` no Portfolio Margin → split collateral), becomes **#1 lowest-hurdle setup at `$25k+`** once PM unifies Spot & Perp (+ idle USDC lend yield).         |
+| **TV-2: `OKX Spot → Kraken Multi-Collateral Perp`** _(2 EEA CEXs, unified hold)_        |                                         `40.1/94.4` → `28.7/58.5` → `24.2/52.1` |                                  `7.51% / 10.77%` |                                **`6.85% / 9.04%`** |                                 **`6.66% / 8.78%`** |                 `10.76/18.44%` → `9.18/13.79%` → `8.62/13.01%` | **STRONG SCALING UNLOCK:** fixed L1 withdrawal drag (`14–44 bps` at `$5k`) vanishes to `<2 bps` at `$100k`, giving **OKX-level economics inside Kraken's `99%`-LTV MiFID MTF wallet & confirmed archive**.   |
+| **Kraken Pro Native** · Multi-Collateral Spot + Perp / `I26` _(Poland Retail: **YES**)_ |                                       `81.4/190.0` → `54.0/106.0` → `40.0/94.0` |                                  `8.98% / 14.37%` |                                   `7.87% / 10.97%` |                                **`7.30% / 10.48%`** |               `15.58/29.78%` → `12.25/19.56%` → `10.55/18.10%` | **Unviable for short/taker turns at `$5k`** (`30d` needs `15.6–29.8%`!), **but `AoP >= $20k / $100k` cuts spot fees by >60%**, making `90d+` Maker (`7.30%`) competitive with zero cross-exchange transfers. |
+| **Bitstamp** · Unified Spot + Perp _(Poland Retail: **YES**)_                           |                                        `65.0/105.0` → `45.0/87.0` → `29.0/77.0` |                                  `8.52% / 11.20%` |                                   `7.71% / 10.47%` |                                    `7.06% / 10.07%` |                `13.79/19.72%` → `11.36/17.53%` → `9.41/16.31%` | Ultra-cheap perp (`-0.5/1.5 bps`) starts paying off only at `$100k` maker (`7.06%` on `90d`), still trails OKX/HL/TV-2 on conservative taker + book depth.                                                   |
+| **Coinbase Advanced EEA** · Multi-Asset Spot + Perp _(Poland Retail: **YES**)_          |                                       `56.0/128.0` → `56.0/110.0` → `26.0/76.0` |                                  `8.15% / 12.14%` |                                   `8.15% / 11.41%` |                                    `6.94% / 10.03%` |                `12.70/22.52%` → `12.70/20.33%` → `9.05/16.19%` | Heavily taxed at `$5k–$25k` by retail spot schedule; only `USDC`/volume `$100k+` Maker (`6.94%`) becomes competitive.                                                                                        |
+| **TV-1: `OKX Spot + Hyperliquid Perp`** _(Split collateral across CEX + DEX)_           |                                         `35.0/73.0` → `27.0/53.8` → `23.0/50.2` |                                  `9.75% / 12.96%` |                                   `9.43% / 12.18%` |                                    `9.27% / 12.04%` |               `12.59/18.88%` → `11.62/16.55%` → `11.13/16.11%` | **DOES NOT SCALE (`Split-Capital Ceiling`):** non-nettable collateral locks $H/\alpha$ at `8.33% / 10.00%` even at `$100k`. Strictly dominated at `$25k+` by single-venue Hyperliquid PM (`6.41/8.52%`).     |
+| **TV-3: `Perp-vs-Perp` (`OKX/Kraken Long + HL Short`)** _(Requires spread $f_S - f_L$)_ |                                         `20.5/63.0` → `14.5/43.8` → `12.6/43.2` |                      `7.08% / 12.55%` _(spread!)_ |                       `6.84% / 11.78%` _(spread!)_ |                        `6.76% / 11.75%` _(spread!)_ |                  `8.74/17.66%` → `8.01/15.33%` → `7.78/15.26%` | Low fee drag, **but** requires a persistent `7–12%/yr` **cross-venue funding spread** $f_S - f_L$ while exposing both legs to independent liquidation engines.                                               |
+| _Reference (`r4`):_ **Bybit Global UTA** _(**`NO`** on `Bybit EU` Poland Retail)_       |                                         `30.0/51.0` → `30.0/51.0` → `23.1/49.0` |                                 _`6.90% / 8.73%`_ |                                  _`6.90% / 8.73%`_ |                                   _`6.62% / 8.65%`_ |                _`9.33/12.87%` → `9.33/12.87%` → `8.49/12.63%`_ | Shown solely as the Stage 2C arithmetic benchmark (`10.95%/yr` zero-premium funding convention); `OKX Europe` (`$5k+`) and `Hyperliquid PM` (`$25k+`) match or beat its fee/collateral curve.                |
+
+### 4.3 Dollar excess return scaling above the `5.0%` hurdle
+
+Each `+1.0%` of realized annualized funding/basis above $f_{\text{req}}(C, D)$ generates
+$\Delta\text{USD/yr} = 0.01 \cdot \alpha(C) \cdot C$ of net excess profit above the `5%`
+idle hurdle (`USD 250` / `USD 1,250` / `USD 5,000`):
+
+- At **`USD 5,000`**: **`USD 37.50 – 44.00 / yr`** per `+1%` excess yield on unified margin
+  (`USD 25 – 30 / yr` on split margin) — process-validation scale only.
+- At **`USD 25,000`**: **`USD 187.50 – 220.00 / yr`** per `+1%` excess yield, **plus**
+  unlocking Hyperliquid Portfolio Margin saves `~2.9%–4.0%/yr` (`~USD 550 – 880 / yr`) in
+  structural capital drag compared to the `USD 5k` split-wallet setup.
+- At **`USD 100,000`**: **`USD 750.00 – 880.00 / yr`** per `+1%` excess yield, while
+  Kraken `AoP >= $100k` / `TV-2` / `OKX VIP 1` cut `90d` break-even thresholds by
+  `0.15%–3.90%/yr` (`~USD 130 – 3,000 / yr` in structural cost reduction vs `USD 5k` tiers).
+
+---
+
+## 5. `C1` audit of `C5` historical data availability (`< 2026-09-29 00:00 UTC`)
 
 Every candidate `C5` branch must satisfy: (i) right boundary strictly `< 2026-09-29 00:00 UTC`
 (preserving the `[2026-09-29, 2026-12-15)` BTC/ETH reserve), (ii) at least **90 consecutive
@@ -124,9 +216,9 @@ the [24 closed HYP-012 v2 intervals](source-lead-forward-cohort-v2-administrativ
 
 ---
 
-## 5. `C1` synthesis: funnel filtering and exact handoff to `C2`
+## 6. `C1` synthesis: funnel filtering and exact handoff to `C2`
 
-### 5.1 Immediate `C1` eliminations (documented grounds, zero market reads)
+### 6.1 Immediate `C1` eliminations (documented grounds, zero market reads)
 
 1. **`Drift / Velocity` (Solana):** Hard operational `STOP` — formal shutdown announced
    `2026-12-14`, entered reduce-only mode `2026-12-16 14:00 UTC`, offline `2026-12-31`.
@@ -140,44 +232,51 @@ the [24 closed HYP-012 v2 intervals](source-lead-forward-cohort-v2-administrativ
    **spot-only** for EEA/Polish retail users (no perpetuals, no dated futures `I26`).
    `Bybit Global` remains in the table solely as the `r4` reference baseline unless the
    owner confirms an eligible account status.
-5. **`Hyperliquid` as a single-venue Spot + Perp carry setup at USD 5,000:** Portfolio
-   Margin requires **`> USD 10,000` account value** (or `> USD 5M` 14-day weighted volume),
-   so at **USD 5,000** `HyperCore` Spot and Perp cannot cross-collateralize. Hyperliquid
-   remains active **only** as the primary DEX short-perp leg in a two-venue construction.
+5. **`Hyperliquid` as a single-venue Spot + Perp setup at the current `USD 5,000` cap
+   (retained as the #1 `USD 25k+` scaling benchmark and DEX short leg):** Portfolio Margin
+   requires **`> USD 10,000` account value** (or `> USD 5M` 14-day weighted volume). At
+   **USD 5,000** `HyperCore` Spot and Perp cannot cross-collateralize (`9.29% / 12.55%`
+   `90d` hurdle), whereas at **`USD 25,000+`** Portfolio Margin unlocks (`6.41% / 8.52%`,
+   lowest in the matrix).
 6. **`Crypto.com Exchange`, `Coinbase Advanced`, `dYdX v4`, `Paradex`, `Lighter`:** Held in
-   documented reserve — on single-venue EEA MiFID CEXs, `Crypto.com` and `Coinbase` carry
-   `50–108+ bps` 4-leg Tier-1 round-trip fees without exceeding Kraken's `99%` BTC/ETH
-   collateral weight or OKX Europe's `20/30 bps` fee sheet; on DEX short legs, `dYdX v4`
-   and `Paradex` are `USDC`-only without beating Hyperliquid's liquidity, and `Lighter`'s
-   Multi-Asset Margin launched too late in 2026 to cover a pre-`2026-09-29` `C5` window.
+   documented reserve — on single-venue EEA MiFID CEXs, `Crypto.com` and `Coinbase` are
+   dominated at `USD 5k–25k` (`50–128+ bps` RT) and even at `USD 100k` do not beat
+   `OKX Europe` VIP 1 (`6.60% / 8.65%`) or `TV-2` Kraken (`6.66% / 8.78%`); on DEX short
+   legs, `dYdX v4` and `Paradex` are `USDC`-only without beating Hyperliquid's liquidity,
+   and `Lighter`'s Multi-Asset Margin launched too late in 2026 to cover a pre-`2026-09-29`
+   `C5` window.
 
-### 5.2 Shortlist advancing to `C2` (gated on `r5` review for new venues)
+### 6.2 Shortlist advancing to `C2` (gated on `r5` review for new venues)
 
-Once the **`r5` amendment** is reviewed and approved, `C2` reduces to a sharp four-way
-economic and archive comparison (selecting **at most one winner** for `C4`/`C5`, or
-recording `STOP`):
+Once the **`r5` amendment** is reviewed and approved, `C2` reduces to a clear decision
+across the active **`USD 5,000`** baseline and the **`USD 25k / 100k`** scaling path
+(selecting **at most one winner** for `C4`/`C5`, or recording `STOP`):
 
-1. **`OKX Europe` (Single-Venue Unified Margin — `r4` baseline):**
-   Best EEA retail fee sheet (`20 bps` maker / `30 bps` taker 4-leg RT) and `0.98` BTC/ETH
-   unified collateral weight, **but faces a severe `C5` archive blocker** because REST
-   `funding-rate-history` retains only 3 months (`< 15` days before `2026-09-29` as of
-   `2026-12-16`) unless bulk `okx.com/historical-data` includes `*-XPERP-*`.
-2. **`Kraken Pro / Kraken Derivatives` (Single-Venue Multi-Collateral MTF — `r5`):**
+1. **`OKX Europe` (Single-Venue Unified Margin — `r4` baseline, #1 at `USD 5k` on tariffs):**
+   Lowest required `90d` yield at `USD 5k` (`6.74% / 8.69%`; `6.60% / 8.65%` at `USD 100k`
+   VIP 1), **but faces a severe `C5` archive blocker** because REST `funding-rate-history`
+   retains only 3 months (`< 15` days before `2026-09-29` as of `2026-12-16`) unless bulk
+   `okx.com/historical-data` includes `*-XPERP-*`.
+2. **`Kraken Pro / Kraken Derivatives` — Native & `TV-2` (`OKX Spot → Kraken Multi-Collateral
+Perp`, #1 Regulated EU Archive & Scaling Pair — `r5`):**
    Best confirmed native EEA MiFID archive (`>> 90` days, `clean` in registry, supports both
-   `A1` hourly perps and `I26` dated futures) and **`0.99` BTC/ETH collateral weight**
-   (`1%` haircut), **but** carries high Tier-1 spot fees (`25/40 bps` → `54/90 bps` 4-leg
-   RT, unless funded via external low-fee spot `TV-2` with EU Travel Rule & transfer-window
-   constraints priced honestly).
-3. **`Bitstamp` (Single-Venue Unified Margin MTF — `r5` secondary check):**
-   Ultra-low perp fee (`-0.5 bps` maker rebate / `1.5 bps` taker), high Tier-1 spot fee
-   (`30/40 bps` → `59/83 bps` 4-leg RT), `95%` BTC weight (`ETH` haircut and REST funding
-   retention depth >6 months require metadata verification).
-4. **`TV-1`: `OKX Europe Spot + Hyperliquid Short Perp` (Best Two-Venue Pair — `r5`):**
-   Low 4-leg fees (`19/29 bps` + ~USD 2–6 round-trip bridge/withdrawal costs) and confirmed
-   multi-year native archive, tested strictly under **non-nettable split collateral** at
-   USD 5,000 (margin + rally buffer isolated on Hyperliquid, single-leg liquidation risk).
+   `A1` hourly perps and `I26` dated futures) and **`0.99` BTC/ETH collateral weight**.
+   While native `USD 5k` spot fees penalize short/taker turns (`8.98% / 14.37%` on `90d`),
+   scaling to `USD 25k / 100k` unlocks `AoP` spot discounts (`7.30% / 10.48%` native) and
+   `TV-2` (`6.85% / 9.04%` at `USD 25k`, `6.66% / 8.78%` at `USD 100k`).
+3. **`Hyperliquid` — `TV-1` at `USD 5k` vs Single-Venue Portfolio Margin at `USD 25k+`
+   (`r5` DEX benchmark):**
+   Section 4.2 proves why **`TV-1` (`OKX Spot + HL Perp`) does not scale** (`9.27–9.75% /
+12.04–12.96%` due to permanent split collateral), whereas **single-venue `Hyperliquid
+Portfolio Margin`** flips from uncompetitive at `USD 5k` (`9.29% / 12.55%`) to **`6.41% /
+8.52%`** once capital exceeds **`USD 10,000`** (`USD 25k / 100k`), with full native
+   archive coverage.
+4. **`Bitstamp` (Single-Venue Unified Margin MTF — `r5` secondary reserve):**
+   Competitive only on long-horizon Maker turns at `USD 100k` (`7.06% / 10.07%` on `90d`);
+   requires metadata verification of `ETH` haircut and REST funding retention depth if ever
+   needed as a fallback.
 
-### 5.3 Account & passive-benchmark (`A0`) facts marked `unknown` for owner confirmation
+### 6.3 Account & passive-benchmark (`A0`) facts marked `unknown` for owner confirmation
 
 Before any winner can advance past `C2`/`C4`, the following owner-specific facts remain
 `unknown` (no account login was performed):
@@ -193,16 +292,21 @@ Before any winner can advance past `C2`/`C4`, the following owner-specific facts
 
 ---
 
-## 6. Primary official sources (`verified_at: 2026-12-16`, no market values queried)
+## 7. Primary official sources (`verified_at: 2026-12-16`, no market values queried)
 
 - **OKX Europe:** `okx.com/learn/okx-x-perps-mifid-regulated-crypto-futures-derivatives-europe`
   (15.04.2026 X-Perps launch, MiFID II, up to 10x retail leverage, multi-asset collateral);
-  `okx.com/fees` (Spot & Futures base tiers); `okx.com/trade-market/position-tiers` /
-  discount-rate schedule (`0.98` Tier-1 BTC/ETH collateral discount);
+  `okx.com/fees` (Regular Spot `0.08% / 0.10%`, Futures `0.02% / 0.05%`; VIP 1 at
+  `>= USD 100,000` assets: Spot `0.0675% / 0.0800%`, Futures `0.0160% / 0.0450%`);
+  `okx.com/trade-market/position-tiers` / discount-rate schedule (`0.98` Tier-1 BTC/ETH
+  collateral discount);
   `my.okx.com/docs-v5/en/#public-data-rest-api-get-funding-rate-history` (`instType=FUTURES`
   support, up to 3-month retention); `okx.com/historical-data` (bulk archive catalog).
-- **Kraken Pro / Kraken Derivatives:** `kraken.com/features/fee-schedule` (Spot Tier 1
-  `0.25% / 0.40%`, Futures `0.02% / 0.05%`);
+- **Kraken Pro / Kraken Derivatives:** `kraken.com/features/fee-schedule` (Spot Volume &
+  Assets-on-Platform `AoP` tiers: `$0+` `0.40% / 0.80%`, `$2.5k+` `0.30% / 0.60%`,
+  `$10k+` or `AoP >= $20k` `0.22% / 0.38%`, `$25k+` or `AoP >= $50k` `0.20% / 0.35%`,
+  `$50k+` or `AoP >= $100k` `0.15% / 0.30%`, `$100k+` or `AoP >= $200k` `0.12% / 0.25%`;
+  legacy regional `0.25% / 0.40%`; Futures `0.02% / 0.05%`);
   `support.kraken.com` Multi-Collateral Futures articles (EEA CySEC MiFID MTF entity,
   `<= 10x` retail leverage, haircuts: `EUR 0%`, `USD 0%`, `USDC 0.5%`, `BTC 1.0%`,
   `ETH 1.0%`; `0.2%` non-USD auto-conversion fee);
