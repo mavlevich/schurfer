@@ -23,8 +23,10 @@ after-cost economics unless explicitly labelled a paired difference.
 ## Schurfer v3
 
 Owner decision, 2026-12-15, r4 (#643); amended 2026-12-16 in r5 to widen Carry C1–C2
-venue screening (including two-venue pairs) while keeping at most one C4/C5 winner and the
-2026-09-29 / 90-day native data bounds. The [program amendment](program-plan-2026-11.md#schurfer-v3)
+venue screening (including two-venue pairs) while keeping at most one C4/C5 winner at
+USD 5,000, `T0 >= 2024-10-01` (discovery-year cap for long-history venues to preserve
+`[2025-10-01, 2026-09-29)`), and the `< 2026-09-29` / 90-day native data bounds. The
+[program amendment](program-plan-2026-11.md#schurfer-v3)
 sets the permitted scope after merge. Keep the 2027-02-11 untouched-window trading gate.
 Only ML-02 and Smart Money may continue as analytics through 2027-03-31.
 Reserve the backward holdout and 2026-09-29 through 2026-12-14 UTC for BTC and ETH
