@@ -14,6 +14,8 @@ Checklist and journal: [ML-02 card](../consilium/schurfer-v3/claude-ml.md). Scop
 registration (HYP-039 proposed). r2 to r6 answer GPT's reviews of 2026-12-16,
 2026-12-17 and 2026-12-21; the last five sections list the changes.
 
+**Registered on 2026-12-21 at commit e7c1b7d.**
+
 ## Question
 
 Each day at 00:00 UTC, rank the Bybit USDT perpetuals eligible at that moment. How many
