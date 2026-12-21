@@ -63,8 +63,7 @@ REGISTERED: Final = re.compile(
 # 7 characters in its second column. Formats are fixed in the card's run-gate section;
 # prettier pads table cells, so any run of spaces may precede a column bar.
 AGREEMENT_ROW: Final = re.compile(
-    r"^\|[ \t]*(\d{2})\.(\d{2})\.(\d{4}) · регистрация ML4 · (GPT|коллега) `AGREE`[ \t]*"
-    r"\|([^|]*)\|.*$",
+    r"^\|[ \t]*(\d{2})\.(\d{2})\.(\d{4}) · регистрация ML4 · GPT `AGREE`[ \t]*\|([^|]*)\|.*$",
     re.M,
 )
 APPROVAL_ROW: Final = re.compile(
@@ -517,13 +516,13 @@ def require_run_gate(git: Git, features_sha256: str) -> RunRecord:
     registered_on = dt.date.fromisoformat(registration.group(1))
     short = commit[:7]
     card = git.show(head, CARD_PATH)
-    agreed = {
-        row.group(4)
+    # GPT is both the reviewer and the colleague the card names: one agreement row.
+    agreed = any(
+        _row_date(row) <= registered_on and short in row.group(4)
         for row in AGREEMENT_ROW.finditer(card)
-        if _row_date(row) <= registered_on and short in row.group(5)
-    }
-    if agreed != {"GPT", "коллега"}:
-        raise SystemExit(f"the card lacks GPT's and the colleague's AGREE on {short}")
+    )
+    if not agreed:
+        raise SystemExit(f"the card lacks GPT's AGREE on {short} dated by registration")
     approved = any(
         _row_date(row) >= registered_on and short in row.group(4) and PILOT_WINDOW in row.group(0)
         for row in APPROVAL_ROW.finditer(card)

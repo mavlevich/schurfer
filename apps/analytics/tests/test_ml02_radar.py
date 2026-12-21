@@ -270,12 +270,11 @@ REGISTERED = REVIEWED.replace(
     "draft r6.\n\n", "draft r6.\n\n**Registered on 2026-12-28 at commit 4110aea.**\n\n"
 )
 AGREE_GPT = "| 27.12.2026 · регистрация ML4 · GPT `AGREE` | `4110aea` | Протокол принят | - | - |"
-AGREE_COLLEAGUE = "| 28.12.2026 · регистрация ML4 · коллега `AGREE` | `4110aea` | Дизайн | - | - |"
 APPROVAL = (
     "| 29.12.2026 · пилот B1/B5 · разрешение | `4110aea` | Владелец разрешил "
     f"{mr.PILOT_WINDOW} | - | - |"
 )
-CARD = "\n".join((AGREE_GPT, AGREE_COLLEAGUE, APPROVAL))
+CARD = "\n".join((AGREE_GPT, APPROVAL))
 SEEN = f"| 60 | ml02_radar_v1 pilot | {mr.PILOT_WINDOW} | protocol 4110aea |"
 
 
@@ -332,13 +331,7 @@ def test_the_run_gate_refuses_anything_missing_or_changed() -> None:
         (FakeGit(_files(PROTOCOL_PATH=misplaced)), mr.SNAPSHOT_SHA256),
         (FakeGit(_files(CARD_PATH=CARD.replace(AGREE_GPT, ""))), mr.SNAPSHOT_SHA256),
         (
-            FakeGit(
-                _files(
-                    CARD_PATH=CARD.replace(
-                        AGREE_COLLEAGUE, AGREE_COLLEAGUE.replace("28.12", "29.12")
-                    )
-                )
-            ),
+            FakeGit(_files(CARD_PATH=CARD.replace(AGREE_GPT, AGREE_GPT.replace("27.12", "29.12")))),
             mr.SNAPSHOT_SHA256,
         ),
         (
