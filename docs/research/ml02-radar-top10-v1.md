@@ -4,9 +4,9 @@ Status: **draft r6, 2026-12-21.** r3 was merged as a draft on the owner's instru
 protocol counts as registered only when the line
 `**Registered on YYYY-MM-DD at commit <sha>.**` stands as its own paragraph directly below
 this one, with `<sha>` the commit of the reviewed text. Registration needs GPT's `AGREE`
-on that commit, recorded in the card journal (GPT is both the reviewer and the colleague
-the card names), and adds that one paragraph and nothing else to this file; the pilot
-checks both. Until then no outcome is read. Written from documents, the ML2 data-quality result and
+on that commit, recorded in the card journal, and the owner's agreement, and adds that
+one paragraph and nothing else to this file; the pilot checks the paragraph and GPT's
+row. Until then no outcome is read. Written from documents, the ML2 data-quality result and
 the catalog only. No label, return or outcome of any kind has been computed for this
 question. Any later change needs a dated amendment before ML7 reads outcomes.
 Checklist and journal: [ML-02 card](../consilium/schurfer-v3/claude-ml.md). Scope: the

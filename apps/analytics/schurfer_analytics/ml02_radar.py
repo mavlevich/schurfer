@@ -516,7 +516,7 @@ def require_run_gate(git: Git, features_sha256: str) -> RunRecord:
     registered_on = dt.date.fromisoformat(registration.group(1))
     short = commit[:7]
     card = git.show(head, CARD_PATH)
-    # GPT is both the reviewer and the colleague the card names: one agreement row.
+    # GPT's review row; the owner's go for this run is the approval row below.
     agreed = any(
         _row_date(row) <= registered_on and short in row.group(4)
         for row in AGREEMENT_ROW.finditer(card)
