@@ -1,9 +1,9 @@
 # Carry venue and two-venue comparison (C1 v1): EEA retail eligibility, collateral, fees and archive metadata
 
 Status: **C1 documentation, tariff-formula scale analysis (`USD 5k / 25k / 100k`) and
-archive-metadata report (`v1`, revised `2026-12-17` after peer review), written from
-`origin/main` `01daf5f` on top of the `r5` Carry `C1–C2` scope amendment (`eda7ffd`,
-pending merge first).**
+archive-metadata report (`v1`, revised `2026-12-17` after peer review), written on top of
+the merged `r5` Carry `C1–C2` scope amendment ([PR #646](https://github.com/mavlevich/schurfer/pull/646),
+`f216531`).**
 
 - **Checklist and journal:** [Gemini Carry card](../consilium/schurfer-v3/gemini-carry.md)
 - **Program scope:** [Schurfer v3 program amendment](program-plan-2026-11.md#schurfer-v3)
@@ -31,8 +31,8 @@ pending merge first).**
    required-yield comparison (`C1`/`C2` cost-hurdle side, zero market reads) across
    **USD 5,000**, **USD 25,000** and **USD 100,000**. Selecting a single winner for
    `C4`/`C5` is governed strictly by the registered **USD 5,000** working capital (unless
-   the owner formally amends program capital first), and no newly added `r5` venue may
-   advance to `C4`/`C5` window registration or market-data reads until `r5` merges.
+   the owner formally amends program capital first), and every candidate remains gated on
+   explicit owner approval before any `C4`/`C5` registration or market-data read.
 
 ---
 
@@ -305,7 +305,7 @@ must select **at most one winner** (or record `STOP`) on the **`USD 5,000`** fig
   `[2024-10-01, 2026-09-29)` `seen` data, accepting the documented offshore-account risk);
 - Confirm the owner's accessible passive benchmark **`A0`** in Poland (`USDC` / `EUR`) vs
   the `5.0%` annual reference hurdle on **USD 5,000**;
-- Merge **`r5` first**, then **`C1`**, before any newly added `r5` venue enters `C4`.
+- Record the single selected `C2` branch (or a reasoned `STOP`) before drafting `C4`.
 
 ---
 
