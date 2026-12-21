@@ -1,6 +1,7 @@
 # Research program · November 2026
 
-The owner approved [Schurfer v3](#schurfer-v3) on 2026-12-15. It takes effect on merge.
+The owner approved [Schurfer v3](#schurfer-v3) on 2026-12-15 (#643); amended 2026-12-16
+in r5 to widen Carry C1–C2 venue screening. Amendments take effect on merge.
 The earlier research decisions below remain in force outside the stated exceptions.
 
 Status, updated 2026-11-14: **track B is closed after B3a: both fixed taker exits
@@ -25,7 +26,8 @@ A historical diagnostic, a wallet ranking or a better Radar score cannot pass th
 
 ## Schurfer v3
 
-The [r4 plan](../consilium/schurfer-v3/README.md) records the assignments and journals.
+The [v3 plan](../consilium/schurfer-v3/README.md) (r4 baseline, r5 Carry C1–C2 amendment)
+records the assignments and journals.
 After independent review, merge and handoff, the three leads may work in parallel.
 The [decision register](decision-register.md#schurfer-v3) records the stop criteria.
 These limited exceptions supersede conflicting November sequencing and exclusions.
@@ -38,8 +40,16 @@ These limited exceptions supersede conflicting November sequencing and exclusion
 - GPT has one week for [Smart Money feasibility](../consilium/schurfer-v3/gpt-smart-money.md).
   Start with documents, coverage and cost estimates. Historical and prospective
   tests require separately approved protocols. No paid sample or collector is authorized.
-- Gemini has one week for [carry and operations planning](../consilium/schurfer-v3/gemini-carry.md).
-  Compare Bybit and OKX Europe. Choose at most one venue for historical A1 diagnostics.
+- Gemini has one week for [carry and operations planning](../consilium/schurfer-v3/gemini-carry.md),
+  starting with a two-working-day venue and two-venue-pair screen (C1–C2) across
+  EEA-regulated CEXs, global/derivatives CEXs (evaluated for Poland retail eligibility and
+  regulatory risk), non-custodial perpetual DEXs and two-venue combinations (accounting
+  for non-nettable collateral, transfer costs and single-leg liquidation risk, plus
+  formula-and-tariff-only required-yield comparisons across USD 5,000 / 25,000 / 100,000
+  with zero market reads). Do not advance newly added r5 venues to C4/C5 market-data
+  registration or reads until the r5 amendment merges. Select at most one venue or fixed
+  two-venue pair for historical A1 diagnostics strictly on the registered USD 5,000
+  working-capital figures (unless capital is formally amended first), or stop with reason.
   Review worker dependencies without changing production. No new execution venue.
 
 Only the two analytics lines may continue through **2027-03-31** subject to their own
@@ -64,12 +74,23 @@ If the source cannot isolate forbidden data, stop.
   is [previously seen](seen-windows-registry.md#bybit-public-history) BTC/ETH funding
   and four-hour spot and linear perpetual bars on `[2024-10-01, 2026-09-29)`.
   No minute, tape or open interest data are released by this exception.
-- The alternative OKX Europe C5 branch needs native BTC/ETH spot, X-Perps and funding
-  from the first shared full day through 2026-09-28. Require metadata confirming
-  at least 90 consecutive full days before fetching. Without confirmation record
-  `INSUFFICIENT_DATA` without fetching. No global swap substitute or later dates.
-  Register one branch and its exact bounds before requesting data. Neither branch
-  provides independent evidence. I26 requires its own data decision.
+- Any non-Bybit C5 branch (OKX Europe, or another venue or fixed two-venue pair selected
+  under r5 after merge) must set `T0 = max(first shared full UTC day with native coverage,
+2024-10-01 00:00 UTC)`, keeping pre-`2024-10-01` data and the backward holdout untouched.
+  For venues or pairs with shared native history from `2024-10-01` or earlier (such as
+  Kraken or Hyperliquid), C5 diagnostics must pre-register a fixed-length window inside
+  the discovery year `[2024-10-01, 2025-10-01)` so `[2025-10-01, 2026-09-29)` stays
+  unspent on those venues; note that Hyperliquid `[2024-09-30 16:00, 2025-10-01 00:00)` is
+  already `outcomes`-seen ([registry row 60](seen-windows-registry.md#other-venues-public-history)).
+  Only products launched after `2025-10-01` without discovery-year history (such as OKX
+  Europe X-Perps or Bitstamp perpetuals) may pre-register a fixed window inside
+  `[T0, 2026-09-29)`. Require metadata confirming at least 90 consecutive full UTC days of
+  shared native history before fetching; without confirmation record `INSUFFICIENT_DATA`
+  without fetching. Respect [seen-windows exposures](seen-windows-registry.md) and the 24
+  closed intervals above. No global swap or cross-venue proxy substitute and no dates on
+  or after 2026-09-29. Register at most one branch and its exact fixed bounds before
+  requesting data. No historical C5 branch provides independent evidence. I26 requires its
+  own data decision.
 
 ## 1. Rules: laboratory and exam
 
