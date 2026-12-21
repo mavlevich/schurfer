@@ -1,14 +1,18 @@
-# ML-02 Radar: daily top 10 against the strongest simple rule (protocol v1, draft r3)
+# ML-02 Radar: daily top 10 against the strongest simple rule (protocol v1, draft r6)
 
-Status: **draft r3, 2026-12-17, merged as a draft on the owner's instruction. Not
-registered.** Registration needs GPT's `AGREE` on r3 and the colleague's agreement, both
-recorded by a dated note here; until then no outcome is read. Written from documents, the ML2 data-quality result and
+Status: **draft r6, 2026-12-21.** r3 was merged as a draft on the owner's instruction. The
+protocol counts as registered only when the line
+`**Registered on YYYY-MM-DD at commit <sha>.**` stands as its own paragraph directly below
+this one, with `<sha>` the commit of the reviewed text. Registration needs GPT's `AGREE`
+on that commit, recorded in the card journal, and the owner's agreement, and adds that
+one paragraph and nothing else to this file; the pilot checks the paragraph and GPT's
+row. Until then no outcome is read. Written from documents, the ML2 data-quality result and
 the catalog only. No label, return or outcome of any kind has been computed for this
 question. Any later change needs a dated amendment before ML7 reads outcomes.
 Checklist and journal: [ML-02 card](../consilium/schurfer-v3/claude-ml.md). Scope: the
 [v3 program section](program-plan-2026-11.md#schurfer-v3). Ledger id: assigned at
-registration (HYP-039 proposed). r2 and r3 answer GPT's two `REQUEST_CHANGES` reviews of
-2026-12-16 and 2026-12-17; the last two sections list the changes.
+registration (HYP-039 proposed). r2 to r6 answer GPT's reviews of 2026-12-16,
+2026-12-17 and 2026-12-21; the last five sections list the changes.
 
 ## Question
 
@@ -76,7 +80,8 @@ listing bar of an instrument that starts trading inside the window is never used
 - Reference price `P0`: close of the complete bar `[t, t + 1 h)`. One hour models the
   delay between the ranking and any use of it.
 - Outcome price `P1`: close of the complete bar `[t + 72 h, t + 73 h)`.
-- Hit: `P1 / P0 - 1 >= 0.20`. The end price counts, not the maximum on the way: a spike
+- Hit: `P1 / P0 - 1 >= 0.20`, compared exactly as `P1 >= 1.2 * P0` in decimal
+  arithmetic on the prices as published, so an exact 20% move is a hit. The end price counts, not the maximum on the way: a spike
   that fades before the end is not a sustained move.
 - The label of decision `t` is known at `t + 73 h`. The last decision, 2025-09-27,
   needs the bar `[2025-09-30 00:00, 01:00)`, inside the window. No label uses data at
@@ -89,7 +94,10 @@ listing bar of an instrument that starts trading inside the window is never used
 A `P0` or `P1` bar is flagged when its high over low exceeds 3, or its close is more than
 3 times or less than a third of the previous close. A flagged bar makes the label unknown
 only if its turnover is zero or below 1% of the median hourly turnover of the 24 bars
-before it. Otherwise the flagged price stands: the size of a move alone is not an error.
+before it. All 24 of those bars must be present and complete; if any is missing, the
+flagged price cannot be checked and the label is unknown. For `P0` the 24 bars are always
+in the lookback. Otherwise the flagged price stands: the size of a move alone is not an
+error.
 Flag counts are reported, with a sensitivity in which every flagged label is unknown.
 
 ## Eligibility at t
@@ -215,17 +223,29 @@ window is requested.
 - Each full UTC week (Monday to Sunday) gets the mean of its evaluated days' `D`, all
   days weighted equally; each week then weighs equally. A day is lost only by the
   50-instrument rule. A week with fewer than 5 evaluated days is excluded and counted.
-  The headline is the mean of the weekly means.
-- Its 95% interval comes from a circular moving-block bootstrap of the weekly means with
-  blocks of 2 consecutive weeks, so dependence across a week boundary (72-hour labels,
-  market waves) stays inside a block: 10,000 resamples, seed 20261216, percentile
-  interval. A Newey-West interval on the weekly means with a lag of 1 week is reported
-  as a check.
+  The headline is the mean of the weekly means of the included weeks.
+- **Calendar slots.** The evaluated span is a fixed sequence of `W` calendar weeks (33,
+  29 or 24; 33 for the pilot). An excluded week stays in the sequence as an empty slot.
+  It is never removed and its neighbours are never joined: two included weeks are
+  adjacent only if they are consecutive calendar weeks. `n` is the number of included
+  weeks.
+- Its 95% interval comes from a circular moving-block bootstrap with blocks of 2
+  consecutive calendar slots, so dependence across a week boundary (72-hour labels,
+  market waves) stays inside a block. Each resample draws `ceil(W / 2)` block starts
+  uniformly from the `W` slots with replacement, keeps the first `W` slots of the
+  concatenation, and takes the mean of the included weeks among them; empty slots add
+  nothing. A resample with no included week is redrawn and counted. 10,000 resamples,
+  seed 20261216, percentile interval.
+- A Newey-West interval with a lag of 1 week is reported as a check. With `x_w` the
+  weekly mean, `m` the headline and `e_w = x_w - m` for an included week and 0 for an
+  empty slot, the variance of the headline is
+  `V_NW = (sum_w e_w^2 + sum_w e_w * e_(w+1)) / n^2`, where the second sum runs over
+  consecutive calendar slots without wrapping (Bartlett weight 1/2, counted twice). A
+  pair with an empty slot contributes zero. The interval is `m +/- 1.96 * sqrt(V_NW)`.
 - Reported alongside, never as the headline: the same against B5 and against B0; mean and
   median 72 h return of the whole top 10; the worst low over `[t + 1 h, t + 73 h)`
   relative to `P0`; returns net of the day's eligible median; returns net of `beta * BTC`,
-  with beta from OLS on the 336 hourly log returns of the lookback (missing and counted
-  when BTC fails condition 3); the difference without the best week (ties go to the
+  with beta as defined in the next section; the difference without the best week (ties go to the
   earlier week) and without the asset that contributes most to `D`.
 - **Repeated picks.** The unit is the instrument-day, so an instrument picked on
   consecutive days counts each day even though its horizons overlap. The report adds the
@@ -248,21 +268,36 @@ the number of unknown labels.
 
 ## Basket return under unknown values (ML8 condition 3)
 
-A day's basket value is the equal-weight mean over its ten picks of the beta-adjusted
-72 h return `(P1 / P0 - 1) - beta * (P1_BTC / P0_BTC - 1)`. The period value averages the
-days like `D`: evaluated days within evaluated weeks, weeks weighted equally. Unknown
-values are bounded, never dropped:
+**Beta.** A pick's beta is the OLS slope of its 336 hourly log returns of the lookback on
+BTCUSDT's over the same hours, clipped to `[-1, 4]`. The clip is part of the definition,
+so every beta, known or not, lies in that range. Beta is unknown when BTCUSDT does not
+have all 337 lookback bars. Each pick's adjusted 72 h return is
+`a = r - beta * r_BTC` with `r = P1 / P0 - 1` and `r_BTC` the same ratio for BTCUSDT
+over the same bars.
 
-- an unknown pick return is -100% in the lower bound and, in the upper bound, the highest
-  known 72 h return among that day's eligible instruments;
-- a missing beta takes, in each bound, whichever of the day's known eligible betas gives
-  the lowest or the highest adjusted value;
-- a day with an unknown BTC return has no adjusted value. It is excluded and counted, and
-  if such days exceed 5% of the evaluated days the result is `INSUFFICIENT_DATA`.
+A day's basket value is the equal-weight mean of `a` over its ten picks. The period value
+averages the days like `D`: evaluated days within included weeks, weeks weighted
+equally. No pick and no day is dropped because a value is unknown; the weights stay as
+above, and each unknown value is replaced by the bound that is provably on the far side:
 
-The return part of condition 3 holds if the lower bound is at least zero, fails if the
-upper bound is below zero, and is `INSUFFICIENT_DATA` otherwise. The Precision@10 part
-of condition 3 uses the label bounds above. The laboratory reports the same bounds.
+| Unknown                 | Lower bound of `a`                                   | Upper bound of `a`           |
+| ----------------------- | ---------------------------------------------------- | ---------------------------- |
+| `r` only                | `-1 - beta * r_BTC` (a price cannot fall below zero) | unbounded (`+inf`)           |
+| `beta` only             | `r - max(-r_BTC, 4 * r_BTC)`                         | `r - min(-r_BTC, 4 * r_BTC)` |
+| `r` and `beta`          | `-1 - max(-r_BTC, 4 * r_BTC)`                        | unbounded (`+inf`)           |
+| `r_BTC` (the whole day) | unbounded (`-inf`)                                   | unbounded (`+inf`)           |
+
+The period lower bound `L` and upper bound `U` are the period value with every unknown
+at its lower or upper bound. The return part of condition 3 **holds** if `L >= 0`,
+**fails** if `U < 0`, and is `INSUFFICIENT_DATA` otherwise. One unknown pick return
+makes `U = +inf`, so the part can no longer fail, but it still holds if `L >= 0`. One day
+without BTC's 72 h return makes `L = -inf` and `U = +inf`, so the part is
+`INSUFFICIENT_DATA` and ML8 cannot give `GO`. The counts of unknown returns, unknown
+betas and days without BTC's return are reported.
+
+The bounds that use the day's highest and lowest known returns and betas are reported
+as a sensitivity only and never decide the verdict. The Precision@10 part of condition 3
+uses the label bounds above. The laboratory reports the same bounds.
 
 ## Power
 
@@ -273,8 +308,13 @@ are reported as they fall.
 - `s_w` is the standard deviation of the weekly means of `D` (base case) for the frozen
   model against the strongest rule over the evaluated weeks.
 - Required weeks: `n = ((1.96 + 0.84) * s_w * k / delta)^2` with `delta = 1/70`,
-  two-sided alpha 0.05 and power 0.80. `k` is the square root of the Newey-West (lag 1
-  week) to naive variance ratio of the weekly means, at least 1.
+  two-sided alpha 0.05 and power 0.80. `s_w` uses the included weeks with divisor
+  `n - 1`. `k` is `sqrt(V_NW / (sum_w e_w^2 / n^2))` with `V_NW` and the calendar slots
+  of the inference section, floored at 1.
+- **Power not estimated.** With fewer than 2 included weeks, or when every included
+  weekly mean is equal (`s_w = 0`, where `k` would be `0 / 0`), `n` is not computed. The
+  status is `power_not_estimated`, never a required span of 0 weeks. In ML7 this is
+  `INSUFFICIENT_DATA`.
 - Available full UTC weeks, after a 337-hour warm-up and with every label matured, under
   the same week rule, for each window separately:
   - **W1, prospective.** Starts only after the freeze is merged and an approved daily job
@@ -312,6 +352,21 @@ the power method on a pair of simple rules before writing ML5 and ML6:
   anything.
 - Records: a seen-windows row and a research-journal row before the run, the result in
   the card after it.
+- **Run gate.** The pilot command asks Git, not its arguments, and refuses to open the
+  snapshot unless: the working tree is clean; the protocol at `HEAD` carries exactly one
+  registration paragraph; the registered commit exists, is an ancestor of `HEAD`, and
+  holds this file exactly as it is at `HEAD` without that paragraph; the given snapshot
+  hash equals the hash in the Data table; the card journal at `HEAD` has a row
+  `пилот B1/B5 · разрешение` dated on or after the registration date that names the
+  registered commit's first 7 characters and the window `2025-02-03..2025-09-21`, which
+  records the owner's approval of this run; and the seen-windows registry at `HEAD` has a
+  row naming `ml02_radar_v1 pilot` and the same window. The report records `HEAD`, the
+  registered commit and the registration date.
+- **Exact prices.** The label compares the published decimal prices. The pilot scans the
+  snapshot for every close whose parsed float does not give back the same decimal and
+  uses the published string there; the report counts such closes.
+- `power_not_estimated` in the pilot is a budget pause and an owner decision, like a span
+  above 81 weeks.
 - Reading: the pair's variance does not bound the variance of the frozen model against the
   strongest rule from either side. If even the pair needs more weeks than W2's 81, the
   outcome is a budget pause and an owner decision, not a `STOP` of the candidate.
@@ -370,3 +425,45 @@ underlying exposures of ETHBTCUSDT are checked when the window is assigned.
    BTC's return.
 4. **Pegged list.** Seven explicit exclusions for v1. The basis uses the later of
    2024-10-01 and the token's own listing, which covers RLUSD. USTCUSDT stays in.
+
+## Changes in r4 after GPT's review of 2026-12-21
+
+1. **Condition 3 bounds (P1).** r3 bounded unknown returns and betas by the day's known
+   extremes, which do not contain them. Beta is now clipped to `[-1, 4]` by definition,
+   an unknown return is bounded below by -100% and unbounded above, and a day without
+   BTC's return is unbounded both ways instead of being excluded. The weights never
+   change. The day's extremes stay as a sensitivity only.
+2. **Gaps between weeks (P2).** An excluded week is an empty calendar slot. The block
+   bootstrap draws blocks of 2 calendar slots, and Newey-West pairs only consecutive
+   calendar weeks; a pair with an empty slot adds zero. `k` and the power formula use the
+   same definitions.
+3. **Closed in r3 and confirmed by GPT:** the W1 cutoff, the 33/29/24 calendar with 81
+   weeks in W2, and the pegged list.
+
+## Changes in r5 after GPT's second review of 2026-12-21
+
+1. **Condition 3 wording (P1).** The table was right; the paragraph after it now says
+   that an unknown pick return only rules out a failure, and a pass with `L >= 0` stays
+   possible. A day without BTC's return gives `INSUFFICIENT_DATA`.
+2. **Zero variance (P2).** Fewer than 2 included weeks or `s_w = 0` gives
+   `power_not_estimated`, never `n = 0`.
+3. **Suspicious prices (P2).** The turnover check needs all 24 earlier bars; otherwise a
+   flagged price makes the label unknown.
+4. **From the code review.** The hit threshold is compared exactly in decimal, and the
+   pilot's run gate is written out: registration line, pinned snapshot hash, clean tree,
+   a dated approval row in the card and a seen-windows row.
+
+## Changes in r6 after GPT's code review of 2026-12-21
+
+GPT agreed r5. r6 changes only how registration is written and checked, after GPT asked
+that the pilot tie its run to the registered Git revision.
+
+1. **Registration** is a separate paragraph below the status, and nothing else in the
+   file changes at registration. The status no longer says "not registered", so the
+   registered text stays true.
+2. **Run gate.** Checked through Git: clean tree, the registered commit as an ancestor of
+   `HEAD` with an identical file apart from the registration paragraph, the pinned
+   snapshot hash, and an approval row and a seen-windows row that name the commit and
+   the pilot window.
+3. **Exact prices.** Published closes that do not survive the float parse are kept as
+   strings for the label.
