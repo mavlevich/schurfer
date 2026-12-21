@@ -37,12 +37,43 @@ across venues. Neither is assigned. Keep the HYP-031 reservation and all
   validation. On an independent window require at least 1/70 paired Precision@10 lift,
   a positive lower 95% bound, positive lift without the best week, no loss to high
   volatility and nonnegative beta-adjusted basket return. Stop on a powered miss.
+  **Status (2026-12-21, #653):** registered as `HYP-039` (`e7c1b7d`) and paused for budget
+  after the B1/B5 power pilot (`95.6` weeks required vs `81` in `W2`, `ab2dfb3`); not a
+  `STOP`, `ML5-ML8` deferred, and `W2` stays reserved and unassigned.
 - [Smart Money](../consilium/schurfer-v3/gpt-smart-money.md) starts with feasibility.
   Require reproducible selection, dated coverage, costs and disjoint periods before
   requesting a protocol. No comparable OI and LSR means insufficient data for SM-02.
+  **Status (2026-12-21, #647):** documentation audit and probe budget `HL1-HL3` merged
+  (`24ff9c2`); drafting `HL4` and any 30-minute probe run each require separate owner
+  approval (including a new UTC window and a `userFillsByTime` response-scope decision).
 - [Carry](../consilium/schurfer-v3/gemini-carry.md) must exceed both A0 and 5% annualized
   on all allocated capital under conservative costs within the registered risk limits
   to request independent evaluation. Stop on a measured miss.
+  **Status (2026-12-21, `PAUSED_BUDGET` at `C2`):** after publishing the `C1` venue,
+  tariff-scale and archive comparison (#648, `5923ccc`,
+  [carry-venue-comparison-c1-v1.md](carry-venue-comparison-c1-v1.md)), the owner placed
+  Carry `A1` on **`PAUSED_BUDGET`** at step `C2` on the registered `USD 5,000` working
+  capital. This is **not `STOP`** and **not** a conclusion of proven unprofitability:
+  - _Rationale:_ at `USD 5,000` working capital, the expected decision value of the next
+    calculation does not justify building a collateral, borrow, and rebalancing model and
+    resolving venue data gaps. The illustrative `USD 45-105/year` excess above `5%` refers
+    solely to a simplified `2024-2025` `ETH` scenario before rebalancings and borrow costs
+    (comparing published `#639` numbers in
+    [stage-2c-measure-v1.md](stage-2c-measure-v1.md#11-result-2026-11-23) with `C1`
+    tariff hurdles) and is **not** a forecast of `A1-50/50`.
+  - _Data and windows:_ **zero new market-data reads** occurred in `C1-C2` beyond
+    previously published `#639` results; **zero new data windows were spent**.
+  - _Deferred and gated steps:_ `I26` remains `parked`. Do not start `C4-C6` now. `C3` is
+    deferred, **but remains mandatory** before any rerun of
+    `apps/analytics/schurfer_analytics/stage_2c_measure.py` or migration of affected
+    calculations into another tool.
+  - _Reopening rule:_ **no mandatory numerical reopen triggers** on capital size or `A0`
+    rate are set, because such boundaries are unconfirmed by research. Reopening occurs
+    only by a separate owner decision with concrete justification stating what changed in
+    working capital, venue terms, data availability, or research budget, and what decision
+    the new calculation will support. On reopening, refresh `C2` first, clarify a
+    comparable `A0`, and select at most one branch; **Bybit is not pre-selected** as a
+    mandatory choice.
 
 Record insufficient evidence separately. None of these results passes the trading gate.
 Each read and production action needs its own approval. Administrative closure of
@@ -366,5 +397,11 @@ worth less than HYP-012 / HYP-015. The pump-domain exit gate is therefore NOT fo
   claim that every unobserved market mechanism has negative EV.
 - ML: parked until there is a confirmed structural edge, clean forward data, and a known
   capacity envelope; a better predictor does not solve executability/capacity or
-  out-of-sample validity.
+  out-of-sample validity. Under Schurfer v3, `ML-02` (`HYP-039`) is paused for budget after
+  its `95.6`-week vs `81`-week power pilot (2026-12-21, #653; not `STOP`, `W2` reserved).
+- Carry `A1` (Schurfer v3 `C2`): `PAUSED_BUDGET` at `USD 5,000` (2026-12-21; not `STOP` and
+  not proven unprofitability; zero new market reads or windows spent in `C1-C2`; `I26`
+  remains `parked`; `C4-C6` not started; `C3` mandatory before rerunning or porting
+  `stage_2c_measure.py`; no preset capital or `A0` triggers, reopen only by separate owner
+  decision refreshing `C2` and `A0` first without pre-committing Bybit).
 - No production or live-mode change is authorized; everything is paper.
