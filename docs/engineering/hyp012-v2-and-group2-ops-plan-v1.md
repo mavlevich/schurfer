@@ -1,6 +1,6 @@
 # Operational plan for HYP-012 v2 and Group 2 maintenance shutdown (OPS1-OPS3, v1)
 
-Status: **read-only engineering plan, 2026-12-21, audited at `origin/main` (`5923ccc`).**
+Status: **read-only engineering plan, 2026-12-22, audited against `origin/main`.**
 Authorizes and executes **no** production SSH access, container stop, timer change,
 market-data request, or data deletion. Every operational step below requires a separate,
 explicit owner decision before execution.
@@ -23,8 +23,8 @@ Related baselines:
   [improvement-roadmap-v3.md](../architecture/improvement-roadmap-v3.md)
 
 **Scope and audit boundary.** All dependencies, environment variables, Redis keys, NATS
-subjects, PostgreSQL tables, and `systemd` units below are verified from the repository at
-`5923ccc`. Live production state (currently running containers, installed host timers,
+subjects, PostgreSQL tables, and `systemd` units below are verified from the repository
+codebase. Live production state (currently running containers, installed host timers,
 non-secret `.env.prod` flags, and current free disk since `2026-11-09`) was **not**
 queried over SSH; inspecting the live server is gated on a separate owner go (Phase 0).
 
@@ -35,19 +35,19 @@ queried over SSH; inspecting the live server is gated on a separate owner go (Ph
 Although `HYP-012 v2` reached its terminal `admin_stopped` state on `2026-12-15` (and its
 formal reader refuses any stopped cohort while bounding membership by
 `COHORT_CAPTURE_DEADLINE = 2027-03-31T00:00:00Z`), administrative closure did not stop its
-runtime writers ([decision-register.md](../research/decision-register.md)). In code at
-`5923ccc`, `HYP-012 v2` spans **five distinct operational surfaces** that must not be
+runtime writers ([decision-register.md](../research/decision-register.md)). In the current
+codebase, `HYP-012 v2` spans **five distinct operational surfaces** that must not be
 conflated:
 
-| Surface                                            | Process / host unit                                                                                                                                                                                               | Controlling flag / schedule                                                                                                                                                                | Inputs read                                                                                                                                                                                                       | Outputs written (DB, Redis, disk)                                                                                                                                                                            | External network calls                                                                                                            | Coupling to core Radar / platform                                                                                                                                                                                                           |
-| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1. In-process capture inside `analytics`**       | `schurfer-analytics` ([main.py](../../apps/analytics/schurfer_analytics/main.py), [source_lead_capture.py](../../apps/analytics/schurfer_analytics/source_lead_capture.py))                                       | `SOURCE_LEAD_CAPTURE_ENABLED` (default `true` in [config.py](../../apps/analytics/schurfer_analytics/config.py) and [docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml)) | Newly persisted `app.pump_events` + `app.pump_event_sources` (`exchange = 'gate'`, `first_seen_at >= collector_started_at`), frozen v4 identity registry                                                          | `app.source_lead_captures`, `app.source_lead_target_observations`, `app.source_lead_qualifications`                                                                                                          | Public CCXT / REST ticker, order-book (`$50` VWAP), and catalog queries to `binance` and `bybit` (`SOURCE_LEAD_TARGET_EXCHANGES`) | Runs inside the same container as the multi-exchange Radar pump scanner. **Do not stop `schurfer-analytics`** if Radar and Telegram pump alerts remain active; disable via `SOURCE_LEAD_CAPTURE_ENABLED=false`.                             |
-| **2. Shadow execution worker inside `execution`**  | `schurfer-execution` `WorkerSpec(name="source_lead_shadow")` ([main.py](../../apps/execution/schurfer_execution/main.py), [source_lead_shadow.py](../../apps/execution/schurfer_execution/source_lead_shadow.py)) | `SOURCE_LEAD_MODE` (compose default `disabled`; set to `shadow` in `.env.prod` per [inventory](maintenance-inventory-2026-11-09.md); requires `DRY_RUN` or `AUTO_TRADE`)                   | `app.source_lead_qualifications` (`v4`, `status='qualified'`, `selected_target_exchange='bybit'`), `app.source_lead_captures`, `app.source_lead_target_observations`                                              | `app.source_lead_shadow_attempts`, `ShadowBroker` intents via Redis decision outbox into `app.trade_decisions`, Redis hash `market:sourceleadshadow:health:source_lead_shadow_v1`                            | Public Bybit v5 REST `/v5/market/orderbook` and `/v5/market/instruments-info` (plus startup/refresher market catalog)             | Runs inside `schurfer-execution`. Setting `SOURCE_LEAD_MODE=disabled` disables only `source_lead_shadow`; `execution` stays healthy (`/health/workers` skips disabled specs, and `trader.py` still refreshes `execution:signal_readiness`). |
-| **3. Standalone `source-lead-exit-capture`**       | `schurfer-source-lead-exit-capture` ([docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml), [source_lead_exit_capture.py](../../apps/analytics/schurfer_analytics/source_lead_exit_capture.py))   | Dedicated container (`restart: unless-stopped`, `mem_limit: 256m`, `cpus: 0.25`; **not yet behind a Compose `profiles:` key**)                                                             | `app.source_lead_qualifications` (`v4`, `qualified`) + `app.source_lead_target_observations` (`sampled`), starting `<= 20 s` before `exit_target_at(entry_at)`                                                    | `app.source_lead_exit_observations` (50-level Bybit book at `ceil_minute(entry_at + 30m) + 1m`, window up to `+120 s`), Redis hash `market:sourceleadexit:health:source_lead_exit_book_v1`, PG advisory lock | Public Bybit v5 REST `/v5/market/orderbook` (`limit=50`) and `/v5/market/instruments-info`                                        | Independent container. Runtime `docker compose stop source-lead-exit-capture` stops it immediately, **but** without a follow-up Compose `profiles:` PR, a full `make prod-deploy` (`up -d`) will start it again.                            |
-| **4. Weekly shadow latency diagnostic timer**      | Host `systemd`: `schurfer-source-lead-shadow-diagnostic.{timer,service}` ([infra/systemd](../../infra/systemd/schurfer-source-lead-shadow-diagnostic.timer))                                                      | `OnCalendar=Mon *-*-* 06:00:00 UTC` (`Persistent=true`), runs `make prod-source-lead-shadow-diagnostic ARGS=--latest-closed-week`                                                          | Read-only SQL over `app.source_lead_{qualifications,captures,target_observations,shadow_attempts}` ([source_lead_shadow_diagnostic.py](../../apps/analytics/schurfer_analytics/source_lead_shadow_diagnostic.py)) | One-shot `analytics` container writing `/opt/schurfer/runtime/research/source_lead_shadow_latency/` JSON + `.sha256` (archived nightly by `offsite-backup`)                                                  | None (DB-only)                                                                                                                    | Safe to disable with `systemctl disable --now` once `source_lead_shadow` is retired (optionally after one final Monday pass covering the stop week).                                                                                        |
-| **5. Heartbeat, quiet-capture, and backup checks** | `schurfer-notifier`, `schurfer-api-gateway`, `restore_check.py`                                                                                                                                                   | `SOURCE_LEAD_CAPTURE_ENABLED` and `SERVICE_HEARTBEATS` on `notifier`; `/api/research/readiness` on `api-gateway`; `SEED_TABLES` in `restore_check.py`                                      | Redis `market:sourceleadexit:health:*`, `market:sourceleadshadow:health:*`, `pumps:latest`, and `app.source_lead_*`                                                                                               | Telegram critical/warning alerts (`service.unhealthy`, `source.unhealthy`, `source.quiet`) and `app.alerts`                                                                                                  | Telegram Bot API on incident transition                                                                                           | **Critical ordering constraint:** stopping writers without updating `notifier` flags first triggers false Telegram alerts within `2 min` (heartbeats) and `6 h` (quiet-capture check). Details in Section 1.1.                              |
+| Surface                                            | Process / host unit                                                                                                                                                                                               | Controlling flag / schedule                                                                                                                                                                | Inputs read                                                                                                                                                                                                       | Outputs written (DB, Redis, disk)                                                                                                                                                                            | External network calls                                                                                                            | Coupling to core Radar / platform                                                                                                                                                                                                                             |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **1. In-process capture inside `analytics`**       | `schurfer-analytics` ([main.py](../../apps/analytics/schurfer_analytics/main.py), [source_lead_capture.py](../../apps/analytics/schurfer_analytics/source_lead_capture.py))                                       | `SOURCE_LEAD_CAPTURE_ENABLED` (default `true` in [config.py](../../apps/analytics/schurfer_analytics/config.py) and [docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml)) | Newly persisted `app.pump_events` + `app.pump_event_sources` (`exchange = 'gate'`, `first_seen_at >= collector_started_at`), frozen v4 identity registry                                                          | `app.source_lead_captures`, `app.source_lead_target_observations`, `app.source_lead_qualifications`                                                                                                          | Public CCXT / REST ticker, order-book (`$50` VWAP), and catalog queries to `binance` and `bybit` (`SOURCE_LEAD_TARGET_EXCHANGES`) | Runs inside the same container as the multi-exchange Radar pump scanner. **Do not stop `schurfer-analytics`** if Radar and Telegram pump alerts remain active; disable via `SOURCE_LEAD_CAPTURE_ENABLED=false` (requires `SIGINT` stop fix, see Section 1.1). |
+| **2. Shadow execution worker inside `execution`**  | `schurfer-execution` `WorkerSpec(name="source_lead_shadow")` ([main.py](../../apps/execution/schurfer_execution/main.py), [source_lead_shadow.py](../../apps/execution/schurfer_execution/source_lead_shadow.py)) | `SOURCE_LEAD_MODE` (compose default `disabled`; set to `shadow` in `.env.prod` per [inventory](maintenance-inventory-2026-11-09.md); requires `DRY_RUN` or `AUTO_TRADE`)                   | `app.source_lead_qualifications` (`v4`, `status='qualified'`, `selected_target_exchange='bybit'`), `app.source_lead_captures`, `app.source_lead_target_observations`                                              | `app.source_lead_shadow_attempts`, `ShadowBroker` intents via Redis decision outbox into `app.trade_decisions`, Redis hash `market:sourceleadshadow:health:source_lead_shadow_v1`                            | Public Bybit v5 REST `/v5/market/orderbook` and `/v5/market/instruments-info` (plus startup/refresher market catalog)             | Runs inside `schurfer-execution`. Setting `SOURCE_LEAD_MODE=disabled` disables only `source_lead_shadow`; `execution` stays healthy (`/health/workers` skips disabled specs, and `trader.py` still refreshes `execution:signal_readiness`).                   |
+| **3. Standalone `source-lead-exit-capture`**       | `schurfer-source-lead-exit-capture` ([docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml), [source_lead_exit_capture.py](../../apps/analytics/schurfer_analytics/source_lead_exit_capture.py))   | Dedicated container (`restart: unless-stopped`, `mem_limit: 256m`, `cpus: 0.25`; **currently lacks a Compose `profiles:` key**)                                                            | `app.source_lead_qualifications` (`v4`, `qualified`) + `app.source_lead_target_observations` (`sampled`), starting `<= 20 s` before `exit_target_at(entry_at)`                                                    | `app.source_lead_exit_observations` (50-level Bybit book at `ceil_minute(entry_at + 30m) + 1m`, window up to `+120 s`), Redis hash `market:sourceleadexit:health:source_lead_exit_book_v1`, PG advisory lock | Public Bybit v5 REST `/v5/market/orderbook` (`limit=50`) and `/v5/market/instruments-info`                                        | Independent container. Requires adding `profiles: ['source-lead-exit-capture']` in the mandatory Preparatory PR (Phase 1.0) so future `make prod-deploy` runs do not restart it.                                                                              |
+| **4. Weekly shadow latency diagnostic timer**      | Host `systemd`: `schurfer-source-lead-shadow-diagnostic.{timer,service}` ([infra/systemd](../../infra/systemd/schurfer-source-lead-shadow-diagnostic.timer))                                                      | `OnCalendar=Mon *-*-* 06:00:00 UTC` (`Persistent=true`), runs `make prod-source-lead-shadow-diagnostic ARGS=--latest-closed-week`                                                          | Read-only SQL over `app.source_lead_{qualifications,captures,target_observations,shadow_attempts}` ([source_lead_shadow_diagnostic.py](../../apps/analytics/schurfer_analytics/source_lead_shadow_diagnostic.py)) | One-shot `analytics` container writing `/opt/schurfer/runtime/research/source_lead_shadow_latency/` JSON + `.sha256` (archived nightly by `offsite-backup`)                                                  | None (DB-only)                                                                                                                    | Safe to disable with `systemctl disable --now` once `source_lead_shadow` is retired (optionally after one final Monday pass covering the stop week).                                                                                                          |
+| **5. Heartbeat, quiet-capture, and backup checks** | `schurfer-notifier`, `schurfer-api-gateway`, `restore_check.py`                                                                                                                                                   | `SOURCE_LEAD_CAPTURE_ENABLED` and `SERVICE_HEARTBEATS` on `notifier`; `/api/research/readiness` on `api-gateway`; `SEED_TABLES` in `restore_check.py`                                      | Redis `market:sourceleadexit:health:*`, `market:sourceleadshadow:health:*`, `pumps:latest`, and `app.source_lead_*`                                                                                               | Telegram critical/warning alerts (`service.unhealthy`, `source.unhealthy`, `source.quiet`) and `app.alerts`                                                                                                  | Telegram Bot API on incident transition                                                                                           | **Critical ordering constraint:** stopping writers without updating `notifier` flags first triggers false Telegram alerts within `2 min` (heartbeats) and `6 h` (quiet-capture check). Details in Section 1.1.                                                |
 
-### 1.1 Exact heartbeat and monitoring couplings (`notifier`, `api-gateway`, `ENG-025`)
+### 1.1 Exact heartbeat, signal-handling, and monitoring couplings (`notifier`, `analytics`, `api-gateway`, `ENG-025`)
 
 1. **`notifier` quiet-capture check (`SOURCE_LEAD_CAPTURE_ENABLED`):**
    - In [source_lead_health.go](../../apps/notifier/internal/notifier/source_lead_health.go),
@@ -58,37 +58,58 @@ conflated:
      ([docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml)).
    - **Rule:** `SOURCE_LEAD_CAPTURE_ENABLED=false` in `.env.prod` must be applied by
      recreating **both** `analytics` and `notifier`.
-2. **`notifier` stale-collecting check (`reportSourceLeadStaleHealth`):**
+2. **`analytics` `SIGTERM` gap and `notifier` stale-collecting check (`reportSourceLeadStaleHealth`):**
    - Even when `SOURCE_LEAD_CAPTURE_ENABLED=false`, `ReadSourceLeadHealth`
      ([source_lead_health.go](../../apps/notifier/internal/notifier/source_lead_health.go))
      still queries `app.source_lead_captures` every tick for rows stuck in
      `status = 'collecting' AND capture_started_at < now() - interval '10 minutes'` and
      pages `source.unhealthy` (`critical`) if count `> 0`.
-   - When `SourceLeadCaptureWorker.close()` runs cleanly
-     ([source_lead_capture.py](../../apps/analytics/schurfer_analytics/source_lead_capture.py)),
-     it waits up to `SOURCE_LEAD_SHUTDOWN_TIMEOUT_SECONDS` (`10 s`) and marks any cancelled
-     or queued items `abandoned` (note: `capture_worker_shutdown_timeout` also triggers a
-     one-time `source_capture_failed` critical alert in `ReadSourceLeadHealth`). Waiting
-     for `status = 'collecting'` count to hit `0` (a normal batch takes `< 5-20 s`) right
-     after a scan tick avoids both stuck `'collecting'` rows and shutdown-timeout alerts.
-3. **`notifier` `SERVICE_HEARTBEATS`:**
+   - **Signal-handling defect in current `analytics` container:** `schurfer-analytics` runs
+     `ENTRYPOINT ["pump-scanner"]` ([apps/analytics/Dockerfile](../../apps/analytics/Dockerfile),
+     [apps/analytics/schurfer_analytics/main.py](../../apps/analytics/schurfer_analytics/main.py))
+     as PID 1 using `asyncio.run(_run(args.once))` with **no custom `SIGTERM` handler**.
+     Under Docker's default `SIGTERM`, Python terminates immediately **without** unwinding
+     the event loop or running `finally: await source_lead_worker.close()`. Only `SIGINT`
+     raises `KeyboardInterrupt` so `asyncio.run()` cancels tasks and executes
+     `finally: await source_lead_worker.close()` (up to
+     `SOURCE_LEAD_SHUTDOWN_TIMEOUT_SECONDS = 10 s`). Furthermore, Docker's default `10 s`
+     stop timeout has zero margin above `SOURCE_LEAD_SHUTDOWN_TIMEOUT_SECONDS = 10 s`.
+   - **Mandatory fix in Preparatory PR (Phase 1.0):** add `stop_signal: SIGINT` and
+     `stop_grace_period: 30s` to `analytics` in
+     [docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml) (and
+     `docker-compose.dev.yml`) and verify clean `SIGINT` shutdown on a running `analytics`
+     container before deploying. In addition, if any `status = 'collecting'` row is ever
+     left behind after recreating `analytics` with `SOURCE_LEAD_CAPTURE_ENABLED=false`
+     (where `SourceLeadCaptureWorker` does not start and therefore does not run
+     `abandon_previous_process_captures`), Phase 1 Step 1 defines the exact bounce recovery
+     (temporarily starting with `SOURCE_LEAD_CAPTURE_ENABLED=true` so startup marks prior
+     rows `abandoned` with `error = 'collector_process_restarted'`, which is excluded from
+     `notifier`'s `CriticalAbandonedIDs` alert filter).
+3. **`notifier` `SERVICE_HEARTBEATS` and `:-` default expansion:**
    - [service_heartbeat.go](../../apps/notifier/internal/notifier/service_heartbeat.go)
      monitors every `name=redis_key@max_age_seconds` entry in `SERVICE_HEARTBEATS`.
-   - Compose default monitors
-     `source-lead-exit-capture=market:sourceleadexit:health:source_lead_exit_book_v1@60`,
+   - In [docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml), line 934 is
+     `SERVICE_HEARTBEATS: ${SERVICE_HEARTBEATS:-source-lead-exit-capture=market:sourceleadexit:health:source_lead_exit_book_v1@60}`,
      and `.env.prod` adds
      `source-lead-shadow=market:sourceleadshadow:health:source_lead_shadow_v1@60` when
-     `SOURCE_LEAD_MODE=shadow` ([docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml)).
-   - If either worker stops before its entry is removed from `SERVICE_HEARTBEATS` and
-     `notifier` is recreated, `notifier` pages `🔴 Schurfer <name> unhealthy` after
-     `2 x 60 s = 120 s` (age > `60 s` plus `60 s` debounce).
+     `SOURCE_LEAD_MODE=shadow`.
+   - Because `:-` substitutes the default whenever `SERVICE_HEARTBEATS` is unset **or
+     empty**, setting `SERVICE_HEARTBEATS=` empty under the unpatched Compose file would
+     silently keep monitoring `source-lead-exit-capture` and page
+     `🔴 Schurfer source-lead-exit-capture unhealthy` after `120 s` (`2 x 60 s`).
+   - **Rule:** the mandatory Preparatory PR (Phase 1.0) changes `:-` to `-`
+     (`SERVICE_HEARTBEATS: ${SERVICE_HEARTBEATS-source-lead-exit-capture=...}`). As an
+     explicit belt-and-suspenders fallback (which works under **both** `:-` and `-`), set
+     `SERVICE_HEARTBEATS=none`: `parseServiceHeartbeats`
+     ([service_heartbeat.go](../../apps/notifier/internal/notifier/service_heartbeat.go))
+     silently skips any token without `"="` (`name, rest, ok := strings.Cut(..., "="); if !ok { continue }`),
+     resulting in zero monitored heartbeats without a warning log.
 4. **`Makefile` `prod-deploy` maintenance key (`Makefile:1231,1239`) and missing Compose profile:**
    - `make prod-deploy` sets `notifier:maintenance:source-lead-exit-capture` (`EX 900`) and
-     runs `docker compose up -d --build --wait`. Because `source-lead-exit-capture` has no
-     `profiles:` entry in [docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml),
-     any future full `make prod-deploy` would start `source-lead-exit-capture` again unless
-     a small code PR puts `source-lead-exit-capture` under
-     `profiles: ['source-lead-exit-capture']` (matching Group 1 and Group 2).
+     runs `docker compose up -d --build --wait`. Putting `source-lead-exit-capture` under
+     `profiles: ['source-lead-exit-capture']` and adding `prod-source-lead-exit-capture-{start,stop}`
+     targets in the mandatory Preparatory PR (Phase 1.0) prevents future deploys from
+     restarting it.
 5. **`api-gateway` and `ENG-025` restore drill:**
    - `/api/research/readiness`
      ([apps/api-gateway/internal/research/handler.go](../../apps/api-gateway/internal/research/handler.go))
@@ -119,7 +140,7 @@ conflated:
 
 ## 2. `OPS2` - `Group 2` consumers, irrecoverable series, and shutdown / rollback runbook
 
-### 2.1 `Group 2` service and consumer audit at `5923ccc`
+### 2.1 `Group 2` service and consumer audit
 
 All six `Group 2` services identified in
 [maintenance-inventory-2026-11-09.md](maintenance-inventory-2026-11-09.md) are **already
@@ -128,27 +149,27 @@ isolated behind Compose `profiles:`** in
 `make prod-<service>-stop` and `make prod-<service>-start` targets in
 [Makefile](../../Makefile), so once stopped they are **not** restarted by `make prod-deploy`:
 
-| `Group 2` service             | Compose profile & limits                           | Upstream inputs                                                                    | Data written (DB / Redis / NATS)                                                                                                                                   | Every downstream consumer in code (`5923ccc`) and v3 research                                                                                                                                                                                                                                                                                                                                                              |
-| ----------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `liquidation-capture-bybit`   | `liquidation-capture-bybit` (`128m`, `0.35` CPU)   | Bybit v5 public `allLiquidation` WS + catalog                                      | `timeseries.liquidation_events`, `timeseries.liquidation_capture_heartbeats_1m`, Redis `market:liquidationcapture:{health,incidents,incident}:bybit`               | **Runtime:** `notifier` `liquidationCaptureMonitor` _only if_ `LIQUIDATION_CAPTURE_MONITORED_EXCHANGES` includes `bybit` (compose default is empty). **Research:** closed `liquidation_cascade_*` reports only; zero v3 consumers.                                                                                                                                                                                         |
-| `liquidation-capture-binance` | `liquidation-capture-binance` (`128m`, `0.35` CPU) | Binance Futures public `!forceOrder@arr` WS (censored 1/s snapshot) + catalog      | Same tables/keys for `exchange='binance'`                                                                                                                          | **Runtime:** `notifier` _only if_ `LIQUIDATION_CAPTURE_MONITORED_EXCHANGES` includes `binance`. **Research:** closed `liquidation_cascade_*` reports only; zero v3 consumers.                                                                                                                                                                                                                                              |
-| `outcome-resolver`            | `outcome-resolver` (no explicit `mem_limit`)       | `app.trade_decisions`, `app.pump_events`, multi-exchange CCXT OHLCV / OI / funding | `app.trade_decision_outcomes`; `app.pump_derivatives_context_{runs,samples}` (`derivatives_context_v1`, `long_horizon_funding_v1`, `open_ended_margin_funding_v1`) | **Runtime:** none (`api-gateway` and `notifier` do not read these tables). **Research:** closed `pump-short`, `HYP-024`, `long-horizon`, and `open-ended-margin` (`no_go` `2026-10-07`) reports. Note: even with `PUMP_SHORT_MODE=disabled`, its 3 context resolvers still poll new `app.pump_events`!                                                                                                                     |
-| `market-hotset`               | `market-hotset` (no explicit `mem_limit`)          | NATS `market.bybit.ticker.*` (from `collector`), Redis `pumps:measurement`         | Redis 5s bar streams `market:hot:bars:bybit:*` (`TTL 24h`), `market:hotset:bybit`, and **`market:hotset:health` (`TTL 30s`)**                                      | **Runtime UI / Health coupling:** `api-gateway` `/api/health` ([checker.go](../../apps/api-gateway/internal/health/checker.go)) sets `collector: "up"` iff `market:hotset:health` exists! [StatusPage.tsx](../../apps/web/src/pages/status/StatusPage.tsx) lists `collector` in `criticalServiceKeys`. Zero active bar consumers (`orderflow-pilot` stopped).                                                              |
-| `lsr-subscriber`              | `lsr-subscriber` (no explicit `mem_limit`)         | NATS `binance.lsr.*` (from `collector`)                                            | `app.live_long_short_ratio` (`ts`, `base`, `exchange='binance'`, `ratio`, `long_account`, `short_account`)                                                         | **1. Radar TokenPage API:** `/api/pumps/{base}/signals` ([pumps/handler.go](../../apps/api-gateway/internal/pumps/handler.go)) reads `[anchor - 4h, anchor)` to compute optional `components.mad_score` (gracefully omitted when empty; 0-10 score unaffected). **2. v3 Smart Money (`HL3`, #647):** candidate `$0` cross-venue LSR proxy for `SM-02` ([gpt-smart-money.md](../consilium/schurfer-v3/gpt-smart-money.md)). |
-| `collector`                   | `collector` (no explicit `mem_limit`)              | Bybit public ticker WS; Binance Futures REST 5m LSR across perpetual catalog       | NATS `market.bybit.ticker.<symbol>` and `binance.lsr.<symbol>` (zero direct DB or Redis writes)                                                                    | **Only** `momentum-capture` (Group 1, already stopped), `market-hotset` (`Group 2`), and `lsr-subscriber` (`Group 2`). `analytics` pump scanner fetches exchange tickers directly; `api-gateway` checks `nats` broker connectivity, not `collector`.                                                                                                                                                                       |
+| `Group 2` service             | Compose profile & limits                           | Upstream inputs                                                                    | Data written (DB / Redis / NATS)                                                                                                                                   | Every downstream consumer in code and v3 research                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `liquidation-capture-bybit`   | `liquidation-capture-bybit` (`128m`, `0.35` CPU)   | Bybit v5 public `allLiquidation` WS + catalog                                      | `timeseries.liquidation_events`, `timeseries.liquidation_capture_heartbeats_1m`, Redis `market:liquidationcapture:{health,incidents,incident}:bybit`               | **Runtime:** `notifier` `liquidationCaptureMonitor` _only if_ `LIQUIDATION_CAPTURE_MONITORED_EXCHANGES` includes `bybit` (compose default is empty). **Research:** closed `liquidation_cascade_*` reports only; zero v3 consumers.                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `liquidation-capture-binance` | `liquidation-capture-binance` (`128m`, `0.35` CPU) | Binance Futures public `!forceOrder@arr` WS (censored 1/s snapshot) + catalog      | Same tables/keys for `exchange='binance'`                                                                                                                          | **Runtime:** `notifier` _only if_ `LIQUIDATION_CAPTURE_MONITORED_EXCHANGES` includes `binance`. **Research:** closed `liquidation_cascade_*` reports only; zero v3 consumers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `outcome-resolver`            | `outcome-resolver` (no explicit `mem_limit`)       | `app.trade_decisions`, `app.pump_events`, multi-exchange CCXT OHLCV / OI / funding | `app.trade_decision_outcomes`; `app.pump_derivatives_context_{runs,samples}` (`derivatives_context_v1`, `long_horizon_funding_v1`, `open_ended_margin_funding_v1`) | **Runtime:** none (`api-gateway` and `notifier` do not read these tables). **Research:** closed `pump-short`, `HYP-024`, `long-horizon`, and `open-ended-margin` (`no_go` `2026-10-07`) reports. Note: even with `PUMP_SHORT_MODE=disabled`, its 3 context resolvers still poll new `app.pump_events`!                                                                                                                                                                                                                                                                                                                                                                                  |
+| `market-hotset`               | `market-hotset` (no explicit `mem_limit`)          | NATS `market.bybit.ticker.*` (from `collector`), Redis `pumps:measurement`         | Redis 5s bar streams `market:hot:bars:bybit:*` (`TTL 24h`), `market:hotset:bybit`, and **`market:hotset:health` (`TTL 30s`)**                                      | **Runtime UI / Health coupling:** `api-gateway` `/api/health` ([checker.go](../../apps/api-gateway/internal/health/checker.go)) sets `collector: "up"` iff `market:hotset:health` exists! [StatusPage.tsx](../../apps/web/src/pages/status/StatusPage.tsx) lists `collector` in `criticalServiceKeys`. Zero active bar consumers (`orderflow-pilot` stopped).                                                                                                                                                                                                                                                                                                                           |
+| `lsr-subscriber`              | `lsr-subscriber` (no explicit `mem_limit`)         | NATS `binance.lsr.*` (from `collector`)                                            | `app.live_long_short_ratio` (`ts`, `base`, `exchange='binance'`, `ratio`, `long_account`, `short_account`)                                                         | **1. Radar TokenPage API:** `/api/pumps/{base}/signals` ([pumps/handler.go](../../apps/api-gateway/internal/pumps/handler.go)) reads `[anchor - 4h, anchor)` for optional `components.mad_score` (gracefully omitted when empty; 0-10 score unaffected). **2. Offsite history archive & research reader:** [lsr_history_archive.py](../../apps/analytics/schurfer_analytics/lsr_history_archive.py) (`lsr_history_v1`, `prod-history-lsr-*`, and `read_lsr`, sole research reader enforced by `test_no_direct_lsr_readers`). **3. v3 Smart Money (`HL3`, #647):** candidate `$0` cross-venue LSR proxy for `SM-02` ([gpt-smart-money.md](../consilium/schurfer-v3/gpt-smart-money.md)). |
+| `collector`                   | `collector` (no explicit `mem_limit`)              | Bybit public ticker WS; Binance Futures REST 5m LSR across perpetual catalog       | NATS `market.bybit.ticker.<symbol>` and `binance.lsr.<symbol>` (zero direct DB or Redis writes)                                                                    | **Only** `momentum-capture` (Group 1, already stopped), `market-hotset` (`Group 2`), and `lsr-subscriber` (`Group 2`). `analytics` pump scanner fetches exchange tickers directly; `api-gateway` checks `nats` broker connectivity, not `collector`.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ### 2.2 Irrecoverable series and consequences of stopping collection
 
 Once real-time capture stops, the following series **cannot** be reconstructed from free
 exchange REST endpoints:
 
-| Series / table                                                                                                                                                                                           | Writer(s)                                                                                                        | Recoverability after stop                                                                                                                                                           | Concrete consequences of stopping & owner decision required                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **Point-in-time Gate trigger, shadow-send, and `+30m` exit order books (`$50` VWAP & 50-level L2)**<br>`app.source_lead_{captures,target_observations,qualifications,shadow_attempts,exit_observations}` | `analytics` (`SOURCE_LEAD_CAPTURE_ENABLED`), `execution` (`SOURCE_LEAD_MODE=shadow`), `source-lead-exit-capture` | **Irrecoverable (`unrecoverable`).** Public Bybit/Binance REST APIs do not serve historical point-in-time L2 snapshots or internal queue latencies.                                 | **No loss to `HYP-012 v2`:** v2 is permanently `admin_stopped` (`2026-12-15`, `24/28`). Post-stop captures can never enter v2 or serve as prospective confirmatory data for a successor cohort ([administrative-stop.md](../research/source-lead-forward-cohort-v2-administrative-stop.md)). Any future v5 study would start prospective capture only after its own registration.                                                                                                                                                                                  |
-| **Live WebSocket liquidation events and 1-minute coverage heartbeats**<br>`timeseries.liquidation_events`, `timeseries.liquidation_capture_heartbeats_1m`                                                | `liquidation-capture-bybit`, `liquidation-capture-binance`                                                       | **Irrecoverable from free REST APIs.** Neither Bybit nor Binance free REST exposes historical tick-level liquidation streams with capture-completeness proofs.                      | **No active consumer:** Family 3 (`liquidation_cascade`) is closed/infeasible on Bybit, and no v3 track (`ML-02`, `Smart Money`, `Carry`) uses liquidation events. **Retention warning:** migration `0038` installed an automatic **180-day Timescale retention policy** on both hypertables; rows in live Postgres will age out 180 days after capture unless exported or retention-adjusted (Borg `db-*` monthly dumps hold snapshots for 6 months).                                                                                                             |
-| **Binance 5-minute global account Long/Short Ratio**<br>`app.live_long_short_ratio`                                                                                                                      | `collector` (Binance REST poll) -> `lsr-subscriber`                                                              | **Irrecoverable for free after ~30 days.** Binance `/futures/data/globalLongShortAccountRatio` retains only ~30 recent days; older backfill requires paid vendors (e.g. CoinGlass). | **1. Radar UI:** `components.mad_score` on `/api/pumps/{base}/signals` becomes `null`/omitted for new pumps; core 0-10 pump score, chart, OI, funding, and Telegram alerts are unaffected.<br>**2. Smart Money (`SM-02` / `HL3`, #647):** stored history from `2026-08-19` to stop date remains available at `$0`, **but** stopping for `> 30` days creates an unfillable free gap for late-2026/2027 `SM-02` windows. **Owner decision:** stop `lsr-subscriber` + `collector` now (full Group 2 stop) vs keep them until `HL5` / `SM-02` settles LSR proxy scope. |
-| **Ephemeral 5-second Bybit hot-set micro-bars**<br>Redis `market:hot:bars:bybit:*` (`TTL 24h`)                                                                                                           | `collector` (Bybit WS) -> `market-hotset`                                                                        | **Irrecoverable (ephemeral).** Already expires after `24 h` in Redis; never persisted to Postgres.                                                                                  | **Zero data loss** (`orderflow-pilot` is already stopped). **UI side effect:** `market:hotset:health` expires after `30 s`, so `/api/health` reports `collector: "down"` and `StatusPage` shows degraded status until `U-06` ([improvement-roadmap-v3.md](../architecture/improvement-roadmap-v3.md)) classifies maintenance stops as intentional state.                                                                                                                                                                                                           |
-| **Pump episode forward OHLCV outcomes and derivatives context**<br>`app.trade_decision_outcomes`, `app.pump_derivatives_context_samples`                                                                 | `outcome-resolver`                                                                                               | **Partially recoverable while listed, lost on delisting or venue lookback expiry** (e.g. ~90d funding lookback on some venues).                                                     | **No active consumer:** serves only closed `pump-short`, `HYP-024`, and `open-ended-margin` (`no_go`) reports. Radar UI (`app.oi_snapshots`, `app.funding_rate_snapshots`, `app.pump_event_snapshots`) is written by `analytics` scanner, **not** by `outcome-resolver`.                                                                                                                                                                                                                                                                                           |
+| Series / table                                                                                                                                                                                           | Writer(s)                                                                                                        | Recoverability after stop                                                                                                                                                           | Concrete consequences of stopping & owner decision required                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Point-in-time Gate trigger, shadow-send, and `+30m` exit order books (`$50` VWAP & 50-level L2)**<br>`app.source_lead_{captures,target_observations,qualifications,shadow_attempts,exit_observations}` | `analytics` (`SOURCE_LEAD_CAPTURE_ENABLED`), `execution` (`SOURCE_LEAD_MODE=shadow`), `source-lead-exit-capture` | **Irrecoverable (`unrecoverable`).** Public Bybit/Binance REST APIs do not serve historical point-in-time L2 snapshots or internal queue latencies.                                 | **No loss to `HYP-012 v2`:** v2 is permanently `admin_stopped` (`2026-12-15`, `24/28`). Post-stop captures can never enter v2 or serve as prospective confirmatory data for a successor cohort ([administrative-stop.md](../research/source-lead-forward-cohort-v2-administrative-stop.md)). Any future v5 study would start prospective capture only after its own registration.                                                                                                                                                                                                                                |
+| **Live WebSocket liquidation events and 1-minute coverage heartbeats**<br>`timeseries.liquidation_events`, `timeseries.liquidation_capture_heartbeats_1m`                                                | `liquidation-capture-bybit`, `liquidation-capture-binance`                                                       | **Irrecoverable from free REST APIs.** Neither Bybit nor Binance free REST exposes historical tick-level liquidation streams with capture-completeness proofs.                      | **No active consumer:** Family 3 (`liquidation_cascade`) is closed/infeasible on Bybit, and no v3 track (`ML-02`, `Smart Money`, `Carry`) uses liquidation events. **Retention deadline (`~2027-02-21`):** earliest captured rows date from `2026-08-25` ([liquidation-event-capture-v1.md](../research/liquidation-event-capture-v1.md)), and migration `0038` installed an automatic **180-day Timescale retention policy** on both hypertables; oldest chunks begin dropping around **`2027-02-21`** unless exported or retention-adjusted (Section 4, Decision 4).                                           |
+| **Binance 5-minute global account Long/Short Ratio**<br>`app.live_long_short_ratio`                                                                                                                      | `collector` (Binance REST poll) -> `lsr-subscriber`                                                              | **Irrecoverable for free after ~30 days.** Binance `/futures/data/globalLongShortAccountRatio` retains only ~30 recent days; older backfill requires paid vendors (e.g. CoinGlass). | **1. Radar UI:** `components.mad_score` on `/api/pumps/{base}/signals` becomes `null`/omitted for new pumps; core 0-10 pump score, chart, OI, funding, and Telegram alerts are unaffected.<br>**2. History archive (`lsr_history_archive.py`):** closed 7-day chunks remain exportable to `history-lsr-*` Borg Parquet archives and readable via `read_lsr`.<br>**3. Smart Money (`SM-02` / `HL3`, #647):** stored history from `2026-08-19` to stop date remains available at `$0`, **but** stopping for `> 30` days creates an unfillable free gap for late-2026/2027 `SM-02` windows (Section 4, Decision 3). |
+| **Ephemeral 5-second Bybit hot-set micro-bars**<br>Redis `market:hot:bars:bybit:*` (`TTL 24h`)                                                                                                           | `collector` (Bybit WS) -> `market-hotset`                                                                        | **Irrecoverable (ephemeral).** Already expires after `24 h` in Redis; never persisted to Postgres.                                                                                  | **Zero data loss** (`orderflow-pilot` is already stopped). **UI side effect:** `market:hotset:health` expires after `30 s`, so `/api/health` reports `collector: "down"` and `StatusPage` shows degraded status until `U-06` ([improvement-roadmap-v3.md](../architecture/improvement-roadmap-v3.md)) classifies maintenance stops as intentional state.                                                                                                                                                                                                                                                         |
+| **Pump episode forward OHLCV outcomes and derivatives context**<br>`app.trade_decision_outcomes`, `app.pump_derivatives_context_samples`                                                                 | `outcome-resolver`                                                                                               | **Partially recoverable while listed, lost on delisting or venue lookback expiry** (e.g. ~90d funding lookback on some venues).                                                     | **No active consumer:** serves only closed `pump-short`, `HYP-024`, and `open-ended-margin` (`no_go`) reports. Radar UI (`app.oi_snapshots`, `app.funding_rate_snapshots`, `app.pump_event_snapshots`) is written by `analytics` scanner, **not** by `outcome-resolver`.                                                                                                                                                                                                                                                                                                                                         |
 
 **Preserved active series (not touched by this plan):** `schurfer-analytics` continues
 running the multi-exchange pump scanner (`app.pump_events`, `app.pump_event_sources`,
@@ -164,8 +185,9 @@ running the multi-exchange pump scanner (`app.pump_events`, `app.pump_event_sour
 
 Before changing any state, inspect and record:
 
-1. Clean checkout and revision:
-   `cd /opt/schurfer && git status -sb && git rev-parse HEAD`
+1. Clean checkout, revision, and schema head:
+   `cd /opt/schurfer && git status -sb && git rev-parse HEAD` and
+   `docker exec schurfer-postgres psql -U schurfer -d schurfer -Atc "SELECT version_num FROM app.alembic_version;"`
 2. Running containers and health:
    `make prod-health` and `docker compose --env-file .env.prod -f infra/docker/docker-compose.prod.yml ps -a`
 3. Installed and active host timers:
@@ -175,13 +197,62 @@ Before changing any state, inspect and record:
    ```bash
    grep -E '^(AUTO_TRADE|DRY_RUN|PUMP_SHORT_MODE|EARLY_MOMENTUM_MODE|SOURCE_LEAD_MODE|SOURCE_LEAD_CAPTURE_ENABLED|SERVICE_HEARTBEATS|LIQUIDATION_CAPTURE_MONITORED_EXCHANGES)=' /opt/schurfer/.env.prod
    ```
-5. Disk, RAM, and offsite backup health:
+5. Pre-existing `delivery_unknown` baseline in `app.source_lead_shadow_attempts` (needed by
+   Phase 1 Step 2 so historical rows are not confused with in-flight drain):
+   ```sql
+   SELECT count(*) AS baseline_delivery_unknown,
+          coalesce(max(id), 0) AS baseline_max_unknown_id
+   FROM app.source_lead_shadow_attempts
+   WHERE outcome = 'delivery_unknown';
+   ```
+6. Disk, RAM, and offsite backup health:
    `df -h /`, `free -m`, and `sudo /opt/schurfer/infra/scripts/offsite-backup-health.sh`.
+
+#### Phase 1.0 - Mandatory Preparatory Infrastructure PR and scoped delivery to production
+
+Before stopping any `HYP-012 v2` service, merge and deliver one small infrastructure PR
+(config/Compose/`Makefile` only, **zero Alembic migrations**):
+
+1. **Required contents of the Preparatory PR:**
+   - [infra/docker/docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml)
+     (mirrored in `docker-compose.dev.yml` where applicable):
+     - `analytics`: add `stop_signal: SIGINT` and `stop_grace_period: 30s` so container
+       stops unwind `asyncio.run()` and run `finally: await source_lead_worker.close()`;
+     - `source-lead-exit-capture`: add `profiles: ['source-lead-exit-capture']` so future
+       `make prod-deploy` runs do not restart it once stopped;
+     - `notifier`: change line 934 from `:-` to `-`:
+       `SERVICE_HEARTBEATS: ${SERVICE_HEARTBEATS-source-lead-exit-capture=market:sourceleadexit:health:source_lead_exit_book_v1@60}`;
+   - [Makefile](../../Makefile): add `prod-source-lead-exit-capture-{start,stop,health}`
+     targets (with `--profile source-lead-exit-capture`) and guard/remove the hardcoded
+     `notifier:maintenance:source-lead-exit-capture` lines in `prod-deploy`;
+   - **Pre-merge container verification:** build `analytics` and verify locally that
+     `docker stop` delivers `SIGINT`, runs `finally:` cleanup cleanly within `30 s`, and
+     exits without `SIGKILL` (`137`).
+2. **Scoped delivery to `/opt/schurfer` (NO full `make prod-deploy`):**
+   - Do **not** run `make prod-deploy`: `make prod-deploy` runs `docker compose up -d --build --wait`
+     across all non-profiled services, which would unnecessarily recreate `api-gateway`,
+     `web`, and `execution` immediately and trigger the pending `#531` digest recreations
+     on `redis`, `nats`, and `caddy` ([maintenance-inventory-2026-11-09.md](maintenance-inventory-2026-11-09.md)).
+   - Instead, advance the host checkout cleanly to the exact merged commit SHA
+     `<prep-merge-sha>` of the Preparatory PR:
+     ```bash
+     cd /opt/schurfer
+     test "$(git branch --show-current)" = "main"
+     test -z "$(git status --porcelain)"
+     git pull --ff-only origin main
+     git rev-parse HEAD   # must match <prep-merge-sha>
+     ```
+   - Confirm zero new migrations (`app.alembic_version` equals repository head `0064`).
+   - Because the Preparatory PR changes no image source files (`apps/`), no service is
+     recreated at `git pull` time; the updated Compose definitions take effect selectively
+     on **`analytics` and `notifier` only** in Phase 1 Step 1, and on **`notifier`,
+     `execution`, and `source-lead-exit-capture` only** in Phase 1 Step 4 (`postgres`,
+     `redis`, `nats`, `caddy`, `api-gateway`, and `web` are **never** recreated).
 
 #### Phase 1 - Ordered shutdown of `HYP-012 v2` writers and timer
 
-Execute strictly in upstream-to-downstream order so every in-flight episode finishes
-naturally before its consumer stops and zero false Telegram alerts fire:
+Execute strictly in upstream-to-downstream order after **Phase 1.0** is checked out at
+`<prep-merge-sha>`:
 
 1. **Halt new source-lead intake and mute the `6 h` quiet-capture check together:**
    - In `/opt/schurfer/.env.prod`, set `SOURCE_LEAD_CAPTURE_ENABLED=false`.
@@ -193,16 +264,38 @@ naturally before its consumer stops and zero false Telegram alerts fire:
        AND created_at >= now() - interval '2 hours'
      GROUP BY status;
      ```
-   - Wait until `status = 'collecting'` count is `0`, then recreate `analytics` and
-     `notifier` without touching other services:
+   - Wait until `status = 'collecting'` count is `0`. _(Note: the pre-PR running
+     `schurfer-analytics` container still carries its old `SIGTERM` config on this one
+     transition; waiting for `collecting = 0` or sending
+     `docker kill --signal=SIGINT schurfer-analytics` first avoids interrupting an active
+     batch.)_ Then recreate **only `analytics` and `notifier`**:
      ```bash
      docker compose --env-file .env.prod -f infra/docker/docker-compose.prod.yml \
        up -d --no-deps analytics notifier
      ```
-   - Re-run the SQL query above to confirm `0` rows in `status = 'collecting'` (so
-     `notifier.reportSourceLeadStaleHealth` stays green).
-2. **Verify `source_lead_shadow` and `decision_writer` have drained all qualified episodes:**
-   - Query pending qualified v4 Bybit episodes and non-terminal shadow attempts:
+   - Verify the new `schurfer-analytics` container now carries `SIGINT` and `30` s stop
+     grace:
+     `docker inspect --format '{{.Config.StopSignal}} timeout={{.HostConfig.StopTimeout}}' schurfer-analytics`
+     (expected: `SIGINT timeout=30`).
+   - Re-run the `app.source_lead_captures` SQL query above to confirm `0` rows in
+     `status = 'collecting'`.
+   - **Recovery if any `status = 'collecting'` row survived the recreate:** because
+     `SourceLeadCaptureWorker` does not start when `SOURCE_LEAD_CAPTURE_ENABLED=false`,
+     startup recovery (`abandon_previous_process_captures`) does not run while disabled, and
+     any orphaned `'collecting'` row would trigger `notifier`'s critical `source.unhealthy`
+     alert after `10 minutes`. If `collecting > 0`:
+     1. Temporarily set `SOURCE_LEAD_CAPTURE_ENABLED=true` in `.env.prod` and run
+        `docker compose --env-file .env.prod -f infra/docker/docker-compose.prod.yml up -d --no-deps analytics`;
+     2. Wait `5-15 s` until `docker logs --tail 20 schurfer-analytics` logs
+        `source_lead.previous_process_captures_abandoned` (marking old rows `abandoned`
+        with `error = 'collector_process_restarted'`, which does not trigger
+        `CriticalAbandonedIDs`) and the SQL query above confirms `collecting = 0`;
+     3. Set `SOURCE_LEAD_CAPTURE_ENABLED=false` again and run
+        `docker compose --env-file .env.prod -f infra/docker/docker-compose.prod.yml up -d --no-deps analytics`
+        (now using `SIGINT` + `30 s` grace), then re-confirm `collecting = 0`.
+2. **Drain `source_lead_shadow` and `decision_writer` against the Phase 0 baseline:**
+   - Query pending qualified v4 Bybit episodes, active `claimed` rows, and **only new**
+     `delivery_unknown` rows above Phase 0's `<baseline_max_unknown_id>`:
 
      ```sql
      SELECT count(*) AS unattempted_qualified
@@ -222,14 +315,30 @@ naturally before its consumer stops and zero false Telegram alerts fire:
              AND a.qualification_version = q.qualification_version
        );
 
-     SELECT outcome, count(*)
-     FROM app.source_lead_shadow_attempts
-     WHERE outcome IN ('claimed', 'delivery_unknown')
-     GROUP BY outcome;
+     SELECT count(*) FILTER (WHERE outcome = 'claimed') AS active_claimed,
+            count(*) FILTER (
+              WHERE outcome = 'delivery_unknown' AND id > <baseline_max_unknown_id>
+            ) AS new_delivery_unknown
+     FROM app.source_lead_shadow_attempts;
      ```
 
-   - Wait until `unattempted_qualified = 0` and `claimed` / `delivery_unknown` count is `0`
-     (takes `< 5-15 s` after Step 1 because `POLL_SECONDS = 1.0`).
+   - **Timing and wait ceiling (`12 minutes` max):** an active attempt finishes within a few
+     seconds (`POLL_SECONDS = 1.0`), **but** any interrupted row stuck in `outcome = 'claimed'`
+     is transitioned by `recover_claims(stale_after=RECOVERY_AFTER)` **only after `10 minutes`**
+     (`RECOVERY_AFTER = timedelta(minutes=10)` in
+     [source_lead_shadow.py](../../apps/execution/schurfer_execution/source_lead_shadow.py)).
+     Wait until `unattempted_qualified = 0`, `active_claimed = 0`, and
+     `new_delivery_unknown = 0`, up to a hard ceiling of **`12 minutes`**:
+     - If all three counters reach `0` (normally within `15-30 s`), proceed to Step 3.
+     - If at `12 minutes` `unattempted_qualified = 0` and `active_claimed = 0`, while
+       `new_delivery_unknown > 0` and `decision_writer` is healthy with `0` pending Redis
+       decision-outbox entries (meaning an interrupted attempt saved `decision_id` before
+       enqueuing to Redis and `recover_claims` classified it `delivery_unknown` at `+10 m`),
+       record the `(id, capture_id, decision_id)` rows in the operational log and proceed
+       (`decision_writer` remains running inside `schurfer-execution`).
+     - If `active_claimed > 0` persists past `12 minutes` or `decision_writer` shows errors /
+       undrained outbox entries, **abort Phase 1** before Step 4 and inspect
+       `schurfer-execution` and PostgreSQL logs.
 
 3. **Drain `+30 min` exit-book observations in `source-lead-exit-capture`:**
    - Because `exit_target_at(entry_at)` is `ceil_minute(entry_at + 30m) + 1m` with up to
@@ -271,34 +380,24 @@ naturally before its consumer stops and zero false Telegram alerts fire:
    - In `/opt/schurfer/.env.prod`:
      - set `SOURCE_LEAD_MODE=disabled`;
      - remove `source-lead-shadow=...` and `source-lead-exit-capture=...` from
-       `SERVICE_HEARTBEATS` (set `SERVICE_HEARTBEATS=` empty if no other entries exist so
-       Docker Compose does not fall back to the default `source-lead-exit-capture` spec in
-       `docker-compose.prod.yml:934`, which uses `:-`!).
-     - **Important Compose `:-` detail:** in
-       [docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml), line 934 is
-       `SERVICE_HEARTBEATS: ${SERVICE_HEARTBEATS:-source-lead-exit-capture=...}` (`:-`
-       substitutes the default when the variable is unset **or empty**!). Therefore, until a
-       1-line Compose PR changes `:-` to `-` (just like `PUMP_SHORT_MODE` on line 875), an
-       empty `SERVICE_HEARTBEATS=` in `.env.prod` would still evaluate to the default
-       `source-lead-exit-capture` spec! Passing a syntactically inert value or merging the
-       2-line Compose profile + `${SERVICE_HEARTBEATS-}` PR **before** stopping
-       `source-lead-exit-capture` avoids that trap cleanly.
-   - Recreate `notifier` (`up -d --no-deps notifier`), recreate `execution`
-     (`up -d --no-deps execution`), and stop `source-lead-exit-capture`
-     (`docker compose --env-file .env.prod -f infra/docker/docker-compose.prod.yml stop source-lead-exit-capture`).
+       `SERVICE_HEARTBEATS`: if no other heartbeat entries remain, set
+       `SERVICE_HEARTBEATS=none` (parsed to zero specs by `parseServiceHeartbeats` because
+       it contains no `"="`, safe under both `-` and `:-`; with Phase 1.0's `${SERVICE_HEARTBEATS-}`
+       deployed, `SERVICE_HEARTBEATS=` is also honored, whereas `SERVICE_HEARTBEATS=none`
+       doubles as a fail-safe fallback).
+   - Recreate `notifier` first, then recreate `execution`, then stop
+     `source-lead-exit-capture` via its new profile target:
+     ```bash
+     docker compose --env-file .env.prod -f infra/docker/docker-compose.prod.yml \
+       up -d --no-deps notifier
+     docker compose --env-file .env.prod -f infra/docker/docker-compose.prod.yml \
+       up -d --no-deps execution
+     make prod-source-lead-exit-capture-stop
+     ```
 5. **Disable weekly shadow latency diagnostic timer:**
    - Optionally run one final manual pass after Monday `06:00 UTC` (or skip if not needed),
      then run:
      `sudo systemctl disable --now schurfer-source-lead-shadow-diagnostic.timer`.
-
-> **Pre-execution micro-PR recommendation (2 lines in `docker-compose.prod.yml` + `Makefile`):**
-> Before running Phase 1 Step 4 on production, merge a minimal infrastructure PR that:
-> (a) adds `profiles: ['source-lead-exit-capture']` to `source-lead-exit-capture` (plus
-> `prod-source-lead-exit-capture-{start,stop}` targets in `Makefile`, removing the
-> hardcoded `notifier:maintenance:source-lead-exit-capture` lines in `prod-deploy`), and
-> (b) changes `SERVICE_HEARTBEATS: ${SERVICE_HEARTBEATS-...}` from `:-` to `-` so setting
-> `SERVICE_HEARTBEATS=` empty in `.env.prod` cleanly disables all service-heartbeat checks
-> without falling back to the `source-lead-exit-capture` default.
 
 #### Phase 2 - Ordered shutdown of `Group 2` services
 
@@ -383,9 +482,9 @@ Every runtime stop above is reversible without schema migrations:
      restore `LIQUIDATION_CAPTURE_MONITORED_EXCHANGES` in `.env.prod` and recreate
      `notifier` (`up -d --no-deps notifier`).
 2. **Rollback `HYP-012 v2` capture / shadow / exit-capture (workers before heartbeat alerts):**
-   - Start `source-lead-exit-capture` (`up -d source-lead-exit-capture` or profile target),
-     set `SOURCE_LEAD_CAPTURE_ENABLED=true` and `SOURCE_LEAD_MODE=shadow` in `.env.prod`,
-     and recreate `analytics` and `execution` (`up -d --no-deps analytics execution`).
+   - Start `source-lead-exit-capture` (`make prod-source-lead-exit-capture-start`), set
+     `SOURCE_LEAD_CAPTURE_ENABLED=true` and `SOURCE_LEAD_MODE=shadow` in `.env.prod`, and
+     recreate `analytics` and `execution` (`up -d --no-deps analytics execution`).
    - Confirm fresh `generated_at` timestamps in
      `market:sourceleadexit:health:source_lead_exit_book_v1` and
      `market:sourceleadshadow:health:source_lead_shadow_v1`, then restore
@@ -408,12 +507,12 @@ Every runtime stop above is reversible without schema migrations:
   `runtime/research/hyp012-v2-administrative-stop/checkpoint-2026-11-30.json` and
   `runtime/research/source_lead_shadow_latency/` stay inside `research-*` archives
   (`7` / `8` / `24`).
-- **Explicit 180-day liquidation retention notice:** as noted in Section 2.2, migration
-  `0038` configured a 180-day Timescale retention policy on
-  `timeseries.liquidation_events` and `timeseries.liquidation_capture_heartbeats_1m`. If the
-  owner wishes to freeze those tables beyond 180 days in PostgreSQL (or export them to
-  Parquet on the Storage Box like `lsr_history_v1`), that requires a separate archive or
-  migration decision before `capture_start + 180 days`.
+- **Explicit 180-day liquidation retention deadline (`~2027-02-21`):** as noted in Section
+  2.2, the earliest liquidation rows date from `2026-08-25`, and migration `0038` configured
+  an automatic 180-day Timescale retention policy on `timeseries.liquidation_events` and
+  `timeseries.liquidation_capture_heartbeats_1m`. Without action before **`~2027-02-21`**,
+  TimescaleDB will begin dropping the oldest chunks from live PostgreSQL (Section 4,
+  Decision 4).
 
 ---
 
@@ -472,13 +571,15 @@ improves operational safety:
 This plan changes nothing in production until the owner authorizes specific actions:
 
 1. **Approve Phase 0 read-only SSH preflight?** (Inspect `docker compose ps`,
-   `systemctl list-timers 'schurfer-*'`, non-secret `.env.prod` mode/heartbeat flags, and
-   current `df -h /` + `offsite-backup-health.sh` status.)
-2. **Approve the 2-line pre-stop Compose hygiene PR** (putting `source-lead-exit-capture`
-   behind `profiles: ['source-lead-exit-capture']` and switching
-   `SERVICE_HEARTBEATS: ${SERVICE_HEARTBEATS-...}` from `:-` to `-`) **and Phase 1 shutdown
-   of `HYP-012 v2` writers + weekly shadow diagnostic timer?** (Plus retiring any idle
-   legacy `HYP-015` / Group 1 host timers confirmed active in Phase 0.)
+   `systemctl list-timers 'schurfer-*'`, non-secret `.env.prod` mode/heartbeat flags,
+   baseline `delivery_unknown` count, and current `df -h /` + `offsite-backup-health.sh`
+   status.)
+2. **Approve the mandatory Phase 1.0 Preparatory Infrastructure PR** (`stop_signal: SIGINT`
+   and `stop_grace_period: 30s` on `analytics` with container stop verification;
+   `profiles: ['source-lead-exit-capture']` + `Makefile` start/stop targets;
+   `SERVICE_HEARTBEATS: ${SERVICE_HEARTBEATS-...}` `:-` -> `-`) **and Phase 1 scoped
+   shutdown of `HYP-012 v2` writers + weekly shadow diagnostic timer?** (Plus retiring any
+   idle legacy `HYP-015` / Group 1 host timers confirmed active in Phase 0.)
 3. **Choose Option 2A vs Option 2B for `Group 2`:**
    - **Option 2A (full `Group 2` stop):** stop `liquidation-capture-{bybit,binance}`,
      `outcome-resolver`, `market-hotset`, `lsr-subscriber`, and `collector` (`~32.3 MiB/day`
@@ -488,3 +589,12 @@ This plan changes nothing in production until the owner authorizes specific acti
      stop `liquidation-capture-{bybit,binance}`, `outcome-resolver`, and `market-hotset`
      now (`~12.8+ MiB/day` and 4 containers saved), while keeping `collector` (optionally
      with `BYBIT_SYMBOLS=BTCUSDT`) + `lsr-subscriber` running until `HL5` decides on LSR.
+4. **Choose liquidation history disposition before `~2027-02-21` (180-day Timescale
+   retention edge from `2026-08-25`):**
+   - **Option 4A (export / preserve):** build a gated Parquet archive export to the Hetzner
+     Storage Box (similar to `lsr_history_v1`) and/or remove migration `0038`'s 180-day
+     retention policy before `2027-02-21`; **or**
+   - **Option 4B (allow scheduled retention drop):** let TimescaleDB's 180-day retention
+     policy drop aged chunks from `timeseries.liquidation_events` and
+     `timeseries.liquidation_capture_heartbeats_1m` automatically from `~2027-02-21` onward
+     (since Family 3 is closed and no v3 track consumes liquidation streams).
