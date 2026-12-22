@@ -1,6 +1,6 @@
 # Operational plan for HYP-012 v2 and Group 2 maintenance shutdown (OPS1-OPS3, v1)
 
-Status: **read-only engineering plan, 2026-12-22, audited against `origin/main`.**
+Status: **read-only engineering plan, 2026-12-22, audited against `origin/main` (`e1d48ca`).**
 Authorizes and executes **no** production SSH access, container stop, timer change,
 market-data request, or data deletion. Every operational step below requires a separate,
 explicit owner decision before execution.
@@ -24,7 +24,7 @@ Related baselines:
 
 **Scope and audit boundary.** All dependencies, environment variables, Redis keys, NATS
 subjects, PostgreSQL tables, and `systemd` units below are verified from the repository
-codebase. Live production state (currently running containers, installed host timers,
+codebase at `e1d48ca`. Live production state (currently running containers, installed host timers,
 non-secret `.env.prod` flags, and current free disk since `2026-11-09`) was **not**
 queried over SSH; inspecting the live server is gated on a separate owner go (Phase 0).
 
