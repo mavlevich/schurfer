@@ -8,10 +8,10 @@ Update only these four lines after every merge -- this is the fast-path
 status check, not a place for narrative.
 
 ```
-Current primary: Schurfer v3 research only (r4 #643; Carry C1-C2 r5 amendment, docs/consilium/schurfer-v3/README.md). No trading candidate. HYP-012 v2 stopped administratively at 24/28 on the November checkpoint, recorded 2026-12-15. The 24 exclusions remain.
-State: DRY_RUN, AUTO_TRADE off, no trading credentials. Live chain idle. Group 1 stopped. Group 2 unchanged. Bybit remains the sole execution venue. USD 5,000 working capital, 5% annual hurdle. No established net edge.
-Next: after P5, Claude checks ML-02 inputs (ML2), GPT maps Hyperliquid sources (HL1), Gemini compares carry venues (C1) and coordinates reports. Trading gate 2027-02-11. Analytics review 2027-03-31.
-User decision required: each fetch, returns read, storage transfer including ML3, paid request and production action including worker stops. Hold both reserves. Stage 2A, BIZ1 / ADR-0002 and test-year wording stay deferred.
+Current primary: Schurfer v3 research only (r4 #643, r5 #646; docs/consilium/schurfer-v3/README.md). No trading candidate. ML-02 (HYP-039) paused for budget after power pilot (#653, W2 reserved); Carry C1 merged (#648) and Carry A1 is PAUSED_BUDGET at C2 on USD 5,000 (not STOP; 0 new market reads or windows; I26 parked; C3 mandatory before rerunning or porting stage_2c_measure.py); Smart Money HL1-HL3 merged (#647). HYP-012 v2 stopped administratively at 24/28 (2026-12-15); the 24 exclusions remain.
+State: DRY_RUN, AUTO_TRADE off, no trading credentials. Live chain idle. Group 1 stopped. Group 2 unchanged. Bybit remains the sole execution venue (not pre-selected for any future Carry C2 reopen). USD 5,000 working capital, 5% annual hurdle. No established net edge.
+Next: Gemini prepares the read-only OPS1-OPS3 HYP-012 v2 and Group 2 dependency/shutdown plan; GPT awaits owner go on Smart Money HL4 and a separate 30-min probe window/REST scope. Carry C4-C6 not started (reopen only by separate owner decision refreshing C2 and A0 first, with no preset capital or A0 triggers). Trading gate 2027-02-11. Analytics review 2027-03-31.
+User decision required: each fetch, returns read, storage transfer including ML3, paid request, Smart Money HL4/probe scope, any ML-02 or Carry C2 reopen, and any production action including server checks or worker stops. Hold both reserves. Stage 2A, BIZ1 / ADR-0002 and test-year wording stay deferred.
 ```
 
 ### Open-ended margin boundary closed (2026-10-07)
