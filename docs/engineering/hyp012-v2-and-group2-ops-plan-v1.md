@@ -68,12 +68,15 @@ conflated:
      `ENTRYPOINT ["pump-scanner"]` ([apps/analytics/Dockerfile](../../apps/analytics/Dockerfile),
      [apps/analytics/schurfer_analytics/main.py](../../apps/analytics/schurfer_analytics/main.py))
      as PID 1 using `asyncio.run(_run(args.once))` with **no custom `SIGTERM` handler**.
-     Under Docker's default `SIGTERM`, Python terminates immediately **without** unwinding
-     the event loop or running `finally: await source_lead_worker.close()`. Only `SIGINT`
-     raises `KeyboardInterrupt` so `asyncio.run()` cancels tasks and executes
+     Because Linux ignores unhandled `SIGTERM` (`SIG_DFL`) delivered to PID 1, Python ignores
+     Docker's default `SIGTERM`, keeps running until Docker's default `10 s` stop timeout
+     expires, and is then forcibly killed with `SIGKILL` (exit code `137`) **without**
+     unwinding the event loop or running `finally: await source_lead_worker.close()`. By
+     contrast, Python installs its own `SIGINT` handler (`KeyboardInterrupt`), so `SIGINT`
+     causes `asyncio.run()` to cancel tasks and execute
      `finally: await source_lead_worker.close()` (up to
-     `SOURCE_LEAD_SHUTDOWN_TIMEOUT_SECONDS = 10 s`). Furthermore, Docker's default `10 s`
-     stop timeout has zero margin above `SOURCE_LEAD_SHUTDOWN_TIMEOUT_SECONDS = 10 s`.
+     `SOURCE_LEAD_SHUTDOWN_TIMEOUT_SECONDS = 10 s`), while `stop_grace_period: 30s` gives
+     ample margin above that `10 s` drain timeout.
    - **Mandatory fix in Preparatory PR (Phase 1.0):** add `stop_signal: SIGINT` and
      `stop_grace_period: 30s` to `analytics` in
      [docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml) (and
@@ -128,7 +131,8 @@ conflated:
      [research_checkpoints.py](../../infra/scripts/research_checkpoints.py) are from closed
      pre-v3 lines). None belongs to `HYP-012 v2`, `Group 2`, or active Radar; Phase 0
      should list whether any of these timers are still active on the host so the owner can
-     decide whether to disable idle ones alongside `schurfer-source-lead-shadow-diagnostic.timer`.
+     authorize disabling idle ones separately (Section 4, Decision 2d), distinct from
+     `schurfer-source-lead-shadow-diagnostic.timer` (Decision 2c).
    - **Never disable** platform backup/storage timers:
      `schurfer-offsite-backup.timer`, `schurfer-offsite-backup-health.timer`,
      `schurfer-restore-check.timer`, `schurfer-cold-bar-export.timer`,
@@ -213,7 +217,7 @@ Before changing any state, inspect and record:
 Before stopping any `HYP-012 v2` service, merge and deliver one small infrastructure PR
 (config/Compose/`Makefile` only, **zero Alembic migrations**):
 
-1. **Required contents of the Preparatory PR:**
+1. **Phase 1.0a - Required contents of the Preparatory PR:**
    - [infra/docker/docker-compose.prod.yml](../../infra/docker/docker-compose.prod.yml)
      (mirrored in `docker-compose.dev.yml` where applicable):
      - `analytics`: add `stop_signal: SIGINT` and `stop_grace_period: 30s` so container
@@ -228,11 +232,14 @@ Before stopping any `HYP-012 v2` service, merge and deliver one small infrastruc
    - **Pre-merge container verification:** build `analytics` and verify locally that
      `docker stop` delivers `SIGINT`, runs `finally:` cleanup cleanly within `30 s`, and
      exits without `SIGKILL` (`137`).
-2. **Scoped delivery to `/opt/schurfer` (NO full `make prod-deploy`):**
+2. **Phase 1.0b - Scoped delivery to `/opt/schurfer` (NO full `make prod-deploy`):**
    - Do **not** run `make prod-deploy`: `make prod-deploy` runs `docker compose up -d --build --wait`
-     across all non-profiled services, which would unnecessarily recreate `api-gateway`,
-     `web`, and `execution` immediately and trigger the pending `#531` digest recreations
-     on `redis`, `nats`, and `caddy` ([maintenance-inventory-2026-11-09.md](maintenance-inventory-2026-11-09.md)).
+     across all non-profiled services, which would unnecessarily rebuild/recreate
+     `api-gateway`, `web`, and `execution` immediately. _(Note: the `2026-11-09` snapshot
+     [maintenance-inventory-2026-11-09.md](maintenance-inventory-2026-11-09.md) also listed
+     pending `#531` digest recreations on `redis`, `nats`, and `caddy`; per Claude's
+     operational notes those three containers were recreated on `2026-11-10`, to be
+     re-verified in Phase 0.)_
    - Instead, advance the host checkout cleanly to the exact merged commit SHA
      `<prep-merge-sha>` of the Preparatory PR:
      ```bash
@@ -275,7 +282,7 @@ Execute strictly in upstream-to-downstream order after **Phase 1.0** is checked 
      ```
    - Verify the new `schurfer-analytics` container now carries `SIGINT` and `30` s stop
      grace:
-     `docker inspect --format '{{.Config.StopSignal}} timeout={{.HostConfig.StopTimeout}}' schurfer-analytics`
+     `docker inspect --format '{{.Config.StopSignal}} timeout={{.Config.StopTimeout}}' schurfer-analytics`
      (expected: `SIGINT timeout=30`).
    - Re-run the `app.source_lead_captures` SQL query above to confirm `0` rows in
      `status = 'collecting'`.
@@ -474,6 +481,15 @@ Run immediately after stop, at `+15 minutes`, and check again after `+6.5 hours`
 Every runtime stop above is reversible without schema migrations:
 
 1. **Rollback `Group 2` (producer before consumers):**
+   - **Code-revision caveat (`up -d --build`):** every `make prod-<service>-start` target
+     for `Group 2` in [Makefile](../../Makefile) runs
+     `docker compose ... --profile <service> up -d --build <service>` from the clean `main`
+     currently checked out at `/opt/schurfer`. If `/opt/schurfer` has advanced since the
+     stop (e.g. via Phase 1.0b `git pull --ff-only` or a subsequent merge), running
+     `make prod-*-start` rebuilds and launches **newer `main` code** rather than the
+     pre-stop container image. (To restart the existing stopped container without rebuilding
+     when its image and Compose/env config have not changed, run
+     `docker compose --env-file .env.prod -f infra/docker/docker-compose.prod.yml --profile <service> start <service>`.)
    - `make prod-collector-start`
    - `make prod-lsr-subscriber-start` and/or `make prod-market-hotset-start`
    - `make prod-outcome-resolver-start`
@@ -531,15 +547,18 @@ Every runtime stop above is reversible without schema migrations:
 ### 3.2 Freed server resources (RAM, CPU, disk growth) on the `2 vCPU / 3.7 GB / 75 GB` host
 
 Even though the monthly invoice delta on an unchanged server tariff is **zero**, freeing
-compute and disk growth on a `3.7 GB` RAM / `75 GB` disk host (`55 GB` used / `18 GB` free
-on `2026-11-09`, only `3 GB` above the `15 GB` backup-health alert floor) materially
-improves operational safety:
+compute and disk growth on a `3.7 GB` RAM / `75 GB` disk host materially improves
+operational safety (the `2026-11-09` snapshot
+[maintenance-inventory-2026-11-09.md](maintenance-inventory-2026-11-09.md) recorded `55 GB`
+used / `18 GB` free vs the `15 GB` backup-health alert floor; per Claude's operational
+notes, `redis`, `nats`, and `caddy` were recreated on `2026-11-10`, after which free disk
+was `~28 GiB`; re-verify current `df -h /` in Phase 0):
 
-| Resource          | Freed by stopping `HYP-012 v2` writers + timer                                                                                                                                                    | Freed by stopping `Group 2` (6 services)                                                                                                                                                                                                                                                                         | Combined operational impact on host                                                                                                                                                                                                                                                                                                                                                    |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **RAM**           | `256 MiB` hard cap (`source-lead-exit-capture`) + in-process worker/CCXT buffers inside `analytics` and `execution`, plus avoiding weekly `source-lead-shadow-diagnostic` container RSS spikes    | `256 MiB` hard caps (`2 x 128 MiB` `liquidation-capture-{bybit,binance}`) + **4 uncapped persistent processes**: `outcome-resolver` (Python + multi-venue CCXT), `collector` (Go WS + LSR poller), `market-hotset` (Go NATS/Redis), `lsr-subscriber` (Go NATS/Postgres)                                          | Retires **7 persistent containers** (5 if LSR is temporarily kept), widening `MemAvailable` headroom for `postgres`, `analytics` Radar (`~710 MB` baseline RSS), nightly Borg dumps, and the `1024-1280 MiB` report/restore-drill safety gates.                                                                                                                                        |
-| **CPU & Network** | `0.25 vCPU` quota (`source-lead-exit-capture`) + continuous `1-2 s` polling and Gate-triggered Bybit/Binance REST order-book fetches                                                              | `0.70 vCPU` quota (`2 x 0.35` liquidation WS writers) + continuous Bybit all-symbol ticker WS, Binance 5m catalog LSR REST polling, 5s NATS/Redis bar aggregation, and 300s CCXT outcome/context polling                                                                                                         | Lowers steady-state CPU, NATS traffic, Redis write ops, and outbound exchange REST rate-limit consumption to just the `60 s` Radar pump scanner.                                                                                                                                                                                                                                       |
-| **Disk growth**   | Halts new rows in `app.source_lead_*`, shadow rows in `app.trade_decisions`, and weekly JSON artifacts (low volume, `< 1-2 MiB/day`; `+1.5 MiB/day` if `bybit-order-rules.timer` is also retired) | Halts `timeseries.liquidation_events` (**`~12.8 MiB/day`**), `app.live_long_short_ratio` (**`~19.5 MiB/day`** under Option 2A), and `app.trade_decision_outcomes` / `pump_derivatives_context_samples` writes (historically `10.5 MiB/day` before `PUMP_SHORT_MODE=disabled`, plus ongoing pump context upserts) | Cuts remaining post-Group-1 / post-pump-short DB growth (`~58 MiB/day` in [disk-growth-budget-v1.md](../research/disk-growth-budget-v1.md)) by **`~32.3 MiB/day`** (`~1.0 GiB/mo`, Option 2A) or **`~12.8+ MiB/day`** (`~0.4 GiB/mo`, Option 2B), roughly doubling disk runway above the `15 GB` alert floor. _(Existing DB files do not shrink without chunk drop or table rewrite.)_ |
+| Resource          | Freed by stopping `HYP-012 v2` writers + timer                                                                                                                                                    | Freed by stopping `Group 2` (6 services)                                                                                                                                                                                                                                                                         | Combined operational impact on host                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **RAM**           | `256 MiB` hard cap (`source-lead-exit-capture`) + in-process worker/CCXT buffers inside `analytics` and `execution`, plus avoiding weekly `source-lead-shadow-diagnostic` container RSS spikes    | `256 MiB` hard caps (`2 x 128 MiB` `liquidation-capture-{bybit,binance}`) + **4 uncapped persistent processes**: `outcome-resolver` (Python + multi-venue CCXT), `collector` (Go WS + LSR poller), `market-hotset` (Go NATS/Redis), `lsr-subscriber` (Go NATS/Postgres)                                          | Retires **7 persistent containers** (5 if LSR is temporarily kept), widening `MemAvailable` headroom for `postgres`, `analytics` Radar (`~710 MB` baseline RSS), nightly Borg dumps, and the `1024-1280 MiB` report/restore-drill safety gates.                                                                                                                                                                                           |
+| **CPU & Network** | `0.25 vCPU` quota (`source-lead-exit-capture`) + continuous `1-2 s` polling and Gate-triggered Bybit/Binance REST order-book fetches                                                              | `0.70 vCPU` quota (`2 x 0.35` liquidation WS writers) + continuous Bybit all-symbol ticker WS, Binance 5m catalog LSR REST polling, 5s NATS/Redis bar aggregation, and 300s CCXT outcome/context polling                                                                                                         | Lowers steady-state CPU, NATS traffic, Redis write ops, and outbound exchange REST rate-limit consumption to just the `60 s` Radar pump scanner.                                                                                                                                                                                                                                                                                          |
+| **Disk growth**   | Halts new rows in `app.source_lead_*`, shadow rows in `app.trade_decisions`, and weekly JSON artifacts (low volume, `< 1-2 MiB/day`; `+1.5 MiB/day` if `bybit-order-rules.timer` is also retired) | Halts `timeseries.liquidation_events` (**`~12.8 MiB/day`**), `app.live_long_short_ratio` (**`~19.5 MiB/day`** under Option 2A), and `app.trade_decision_outcomes` / `pump_derivatives_context_samples` writes (historically `10.5 MiB/day` before `PUMP_SHORT_MODE=disabled`, plus ongoing pump context upserts) | Cuts remaining post-Group-1 / post-pump-short DB growth (`~58 MiB/day` in [disk-growth-budget-v1.md](../research/disk-growth-budget-v1.md)) by **`~32.3 MiB/day`** (`~1.0 GiB/mo`, Option 2A) or **`~12.8+ MiB/day`** (`~0.4 GiB/mo`, Option 2B), extending disk runway above the `15 GB` alert floor (current free-disk baseline to be re-verified in Phase 0). _(Existing DB files do not shrink without chunk drop or table rewrite.)_ |
 
 ### 3.3 Status of `G-03` and backup recovery verification before any automated trading discussion
 
@@ -574,12 +593,25 @@ This plan changes nothing in production until the owner authorizes specific acti
    `systemctl list-timers 'schurfer-*'`, non-secret `.env.prod` mode/heartbeat flags,
    baseline `delivery_unknown` count, and current `df -h /` + `offsite-backup-health.sh`
    status.)
-2. **Approve the mandatory Phase 1.0 Preparatory Infrastructure PR** (`stop_signal: SIGINT`
-   and `stop_grace_period: 30s` on `analytics` with container stop verification;
-   `profiles: ['source-lead-exit-capture']` + `Makefile` start/stop targets;
-   `SERVICE_HEARTBEATS: ${SERVICE_HEARTBEATS-...}` `:-` -> `-`) **and Phase 1 scoped
-   shutdown of `HYP-012 v2` writers + weekly shadow diagnostic timer?** (Plus retiring any
-   idle legacy `HYP-015` / Group 1 host timers confirmed active in Phase 0.)
+2. **Separate authorizations for `HYP-012 v2` preparation, server delivery, shutdown, and legacy timers (each approved independently):**
+   - **2a. Preparatory Infrastructure PR (`Phase 1.0a`):** open and merge the config-only PR
+     (`stop_signal: SIGINT` and `stop_grace_period: 30s` on `analytics` verified on a built
+     container; `profiles: ['source-lead-exit-capture']` + `Makefile` start/stop/health
+     targets; `SERVICE_HEARTBEATS: ${SERVICE_HEARTBEATS-...}` changing `:-` to `-`).
+   - **2b. Scoped delivery of the Preparatory PR to `/opt/schurfer` (`Phase 1.0b`):**
+     fast-forward `/opt/schurfer` (`git pull --ff-only origin main`) to `<prep-merge-sha>`
+     without running `make prod-deploy`.
+   - **2c. Ordered `HYP-012 v2` runtime shutdown (`Phase 1`):** halt
+     `SOURCE_LEAD_CAPTURE_ENABLED` on `analytics` + `notifier`, drain `source_lead_shadow`
+     and `source-lead-exit-capture`, update `SERVICE_HEARTBEATS` (`none` / empty) and
+     `SOURCE_LEAD_MODE=disabled`, stop `source-lead-exit-capture`, and disable
+     `schurfer-source-lead-shadow-diagnostic.timer`.
+   - **2d. Disabling old `Group 1` / `HYP-015` host timers:** after `Phase 0` lists active
+     `schurfer-*.timer` units on the server, separately authorize disabling confirmed-idle
+     legacy timers (`schurfer-bybit-order-rules.timer`,
+     `schurfer-hold12h-funding-capture.timer`,
+     `schurfer-momentum-canary-checkpoints.timer`,
+     `schurfer-research-checkpoints.timer`), leaving all backup/storage timers untouched.
 3. **Choose Option 2A vs Option 2B for `Group 2`:**
    - **Option 2A (full `Group 2` stop):** stop `liquidation-capture-{bybit,binance}`,
      `outcome-resolver`, `market-hotset`, `lsr-subscriber`, and `collector` (`~32.3 MiB/day`
